@@ -58,6 +58,17 @@ for i in range(len(num_edge_points)):
     lines[start:end] = np.arange(start_p, end_p)
     j = end
 
+min_p = edge_point_coordinates.min(axis=0)
+max_p = edge_point_coordinates.max(axis=0)
+
+# Rescale all coordinates to be between 0.1 and 0.9
+edge_point_coordinates = (edge_point_coordinates - min_p) / \
+    (max_p - min_p) * 0.8 + 0.1
+
+# Rescale the thickness
+point_thickness = point_thickness / point_thickness.max() * 0.05
+
+
 # Create a PyVista PolyData object
 polydata = pv.PolyData(edge_point_coordinates, lines=lines)
 
