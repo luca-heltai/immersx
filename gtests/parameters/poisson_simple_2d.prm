@@ -13,6 +13,7 @@ subsection Poisson
   subsection Grid generation
     set Grid generator           = hyper_cube
     set Grid generator arguments = -1: 1: false
+    set Triangulation type       = distributed
   end
   subsection Refinement and remeshing
     set Coarsening fraction         = 0
