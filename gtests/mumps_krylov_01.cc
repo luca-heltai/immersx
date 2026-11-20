@@ -288,7 +288,9 @@ TEST(DistributedIDA, BOTH_DirectRefinementKeepsBestCandidateForKrylov)
       dst.compress(dealii::VectorOperation::insert);
     };
   const auto refinement = ImmersX::detail::mumps_direct_refinement<Vector>(
-    matrix, direct_backsolve, rhs, solution, defect, 3, 1.e-12);
+    matrix, direct_backsolve, rhs, solution, defect, 3, [](const Vector &) {
+      return 1.e-12;
+    });
 
   EXPECT_EQ(direct_solves, 2u);
   EXPECT_EQ(refinement.attempted_corrections, 2u);
