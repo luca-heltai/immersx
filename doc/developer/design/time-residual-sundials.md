@@ -191,19 +191,18 @@ the native default is retained. Configure this before initialization.
 Workspace controls allocation, not the physical model or time tolerances.
 
 Some supported deal.II wrappers do not propagate MUMPS factorization errors.
-The adapter therefore checks each MUMPS correction against its retained
-Jacobian and rejects a relative residual above `1e-8`. This prevents an
-unsuccessful factorization from returning an unnoticed zero correction.
-
-The target is never below the rounding error of evaluating the defect
-itself: `||J x - b||_2` is accepted when it is at most
-`gamma (||J|| ||x||_2 + ||b||_2)`, with `gamma = n eps / (1 - n eps)`, `n`
-one more than the largest number of entries in a row of `J`, and `||J||`
-bounded by `sqrt(||J||_1 ||J||_inf)` from the materialized block norms. This
-matters when the right-hand side is much smaller than `||J|| ||x||`, for
-example at the first step from rest with a small inflow, where the relative
-target can lie below anything double precision can verify. A zero
-correction leaves the defect at `||b||_2`, which stays above both targets.
+The adapter measures the defect `||J x - b||_2` with the retained Jacobian.
+It accepts a finite defect up to the larger of the relative target
+`tau ||b||_2` (with `tau = 1e-8` by default) and the rounding estimate
+`gamma (||J|| ||x||_2 + ||b||_2)`. Here `gamma = n eps / (1 - n eps)`, `n`
+is one more than the largest number of entries in a row of `J`, and `||J||`
+is bounded by `sqrt(||J||_1 ||J||_inf)` from the materialized block norms.
+The rounding estimate matters when the right-hand side is much smaller than
+`||J|| ||x||`, for example at the first step from rest with a small inflow.
+With the default tolerance and a nonzero right-hand side, a failed
+factorization returning a zero correction still leaves a defect above both
+targets. If the rounding estimate is nonfinite, the relative target applies.
+The active target must also be finite.
 
 If the configured stationary refinement corrections do not reach this target,
 `Maximum Krylov corrections` permits up to eight FGMRES iterations using the

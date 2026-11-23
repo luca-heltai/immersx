@@ -288,8 +288,14 @@ TEST(DistributedIDA, BOTH_DirectRefinementKeepsBestCandidateForKrylov)
       dst.compress(dealii::VectorOperation::insert);
     };
   const auto refinement = ImmersX::detail::mumps_direct_refinement<Vector>(
-    matrix, direct_backsolve, rhs, solution, defect, 3, [](const Vector &) {
-      return 1.e-12;
+    matrix,
+    direct_backsolve,
+    rhs,
+    solution,
+    defect,
+    3,
+    [](const Vector &candidate) {
+      return 1.e-12 * (1. + candidate.l2_norm());
     });
 
   EXPECT_EQ(direct_solves, 2u);
@@ -299,6 +305,7 @@ TEST(DistributedIDA, BOTH_DirectRefinementKeepsBestCandidateForKrylov)
   EXPECT_NEAR(refinement.defect_history[1], 0.5 * std::sqrt(5.), 1.e-14);
   EXPECT_NEAR(refinement.defect_history[2], 5.5 * std::sqrt(5.), 1.e-14);
   EXPECT_NEAR(refinement.best_defect_norm, 0.5 * std::sqrt(5.), 1.e-14);
+  EXPECT_DOUBLE_EQ(refinement.absolute_target, 1.e-12 * (1. + std::sqrt(1.25)));
 
   const double direct_defect = dealii::Utilities::MPI::max(
     owner ? std::hypot(solution[0] - rhs[0], solution[1] - rhs[1]) : 0., comm);
