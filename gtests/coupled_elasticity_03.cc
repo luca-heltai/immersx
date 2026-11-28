@@ -1019,47 +1019,46 @@ TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsInterpolatesPoint)
 // inclusion, whatever the number of cells. Vessel 0 is split as usual.
 TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsSingleInclusionPoint)
 {
-  with_problem(point_parameters(
-                 {{"Inclusions file",
-                   inclusions_file_with_single_inclusion_vessel()}}),
-               [](auto &problem) {
-                 problem.run_timestep0();
-                 ASSERT_EQ(problem.n_vessels(), 2u);
-                 const auto pressure = [](unsigned i) { return 1. * i * i; };
-                 set_vessel_pressure_pointwise(problem, pressure);
+  with_problem(
+    point_parameters(
+      {{"Inclusions file", inclusions_file_with_single_inclusion_vessel()}}),
+    [](auto &problem) {
+      problem.run_timestep0();
+      ASSERT_EQ(problem.n_vessels(), 2u);
+      const auto pressure = [](unsigned i) { return 1. * i * i; };
+      set_vessel_pressure_pointwise(problem, pressure);
 
-                 std::vector<double> vessel_pressure(49);
-                 for (unsigned int k = 0; k < 49; ++k)
-                   vessel_pressure[k] = pressure(k);
+      std::vector<double> vessel_pressure(49);
+      for (unsigned int k = 0; k < 49; ++k)
+        vessel_pressure[k] = pressure(k);
 
-                 const auto split = problem.split_pressure_over_dofs(
-                   {3, 4}, Vector<double>(problem.vessel_pressure_pointwise));
-                 ASSERT_EQ(split.size(), 2u);
-                 ASSERT_EQ(split[0].size(), 3u);
-                 for (unsigned int c = 0; c < 3; ++c)
-                   EXPECT_NEAR(split[0][c],
-                               interpolated_sample(
-                                 vessel_pressure, (c + 0.5) / 3.),
-                               1e-12)
-                     << "cell " << c;
-                 ASSERT_EQ(split[1].size(), 4u);
-                 for (unsigned int c = 0; c < 4; ++c)
-                   EXPECT_DOUBLE_EQ(split[1][c], pressure(49)) << "cell " << c;
+      const auto split = problem.split_pressure_over_dofs(
+        {3, 4}, Vector<double>(problem.vessel_pressure_pointwise));
+      ASSERT_EQ(split.size(), 2u);
+      ASSERT_EQ(split[0].size(), 3u);
+      for (unsigned int c = 0; c < 3; ++c)
+        EXPECT_NEAR(split[0][c],
+                    interpolated_sample(vessel_pressure, (c + 0.5) / 3.),
+                    1e-12)
+          << "cell " << c;
+      ASSERT_EQ(split[1].size(), 4u);
+      for (unsigned int c = 0; c < 4; ++c)
+        EXPECT_DOUBLE_EQ(split[1][c], pressure(49)) << "cell " << c;
 
-                 // One cell in each vessel: the mean pressure of vessel 0, and
-                 // the pressure of the only inclusion of vessel 1.
-                 const auto one_cell = problem.split_pressure_over_dofs(
-                   {1, 1}, Vector<double>(problem.vessel_pressure_pointwise));
-                 ASSERT_EQ(one_cell.size(), 2u);
-                 ASSERT_EQ(one_cell[0].size(), 1u);
-                 ASSERT_EQ(one_cell[1].size(), 1u);
-                 double mean = 0;
-                 for (const auto p : vessel_pressure)
-                   mean += p;
-                 mean /= vessel_pressure.size();
-                 EXPECT_NEAR(one_cell[0][0], mean, 1e-10);
-                 EXPECT_DOUBLE_EQ(one_cell[1][0], pressure(49));
-               });
+      // One cell in each vessel: the mean pressure of vessel 0, and
+      // the pressure of the only inclusion of vessel 1.
+      const auto one_cell = problem.split_pressure_over_dofs(
+        {1, 1}, Vector<double>(problem.vessel_pressure_pointwise));
+      ASSERT_EQ(one_cell.size(), 2u);
+      ASSERT_EQ(one_cell[0].size(), 1u);
+      ASSERT_EQ(one_cell[1].size(), 1u);
+      double mean = 0;
+      for (const auto p : vessel_pressure)
+        mean += p;
+      mean /= vessel_pressure.size();
+      EXPECT_NEAR(one_cell[0][0], mean, 1e-10);
+      EXPECT_DOUBLE_EQ(one_cell[1][0], pressure(49));
+    });
 }
 
 // The number of cells must be given for each vessel.
