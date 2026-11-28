@@ -135,13 +135,14 @@ namespace ImmersX
     /**
      * Impose radial wall displacements sampled along each vessel.
      *
-     * `new_data` holds cells_per_vessel[v] samples for vessel v, one vessel
-     * after the other. The samples are equally spaced from the beginning to
-     * the end of the vessel and interpolated linearly in between. With point
-     * coupling the vessel runs from its first to its last inclusion in the
-     * inclusions file. A vessel with a single inclusion
-     * gets the mean of its samples. With tensor-product coupling it runs along
-     * the reduced grid, in arc length, from the end that lies in the first cell
+     * `new_data` holds one cell-centred sample per cell of each vessel, one
+     * vessel after the other. Samples are equally spaced in the normalized
+     * vessel coordinate at positions (j + 1/2) / cells_per_vessel[v],
+     * interpolated linearly between centres and extended constantly to the
+     * vessel ends. Point coupling parameterizes each vessel from its first to
+     * its last inclusion in the inclusions file. A vessel with a single
+     * inclusion gets the mean of its samples. Tensor-product coupling uses arc
+     * length along the reduced grid, from the end that lies in the first cell
      * of the reduced grid file (see make_vessel_index_of_a_cell()).
      */
     void
@@ -152,14 +153,14 @@ namespace ImmersX
      *
      * The pressure is given at the support points of the immersed geometry:
      * the inclusions with point coupling, the degrees of freedom along the
-     * reduced grid with tensor-product coupling. With point coupling,
-     * `pressure` holds one value per inclusion, and the samples run from the
-     * first to the last inclusion of each vessel. With tensor-product
-     * coupling, it holds vessel_pressure_pointwise, one value
-     * per reduced support point, and the samples run in arc length along the
-     * vessel as in update_vessel_radius_data(). A single
-     * pressure value is constant; a single requested sample receives the
-     * vessel mean (the arc-length mean for tensor-product coupling). Each
+     * reduced grid with tensor-product coupling. With point coupling, pressure
+     * holds one value per inclusion and each vessel is parameterized from its
+     * first to its last inclusion. With tensor-product coupling,
+     * vessel_pressure_pointwise holds one value per reduced support point and
+     * samples run in arc length along the vessel as in
+     * update_vessel_radius_data(). Samples are returned at cell centres. A
+     * single pressure value is constant; a single requested sample receives
+     * the vessel mean (the arc-length mean for tensor-product coupling). Each
      * vessel needs at least one sample. This function performs no MPI
      * operations and may run only on rank zero after the caller gathers the
      * pressure vector; with tensor-product coupling it uses the support point
