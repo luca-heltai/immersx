@@ -1081,6 +1081,97 @@ TEST(DistributedIDA, BOTH_ImmutableSingleOperatorMaterializesIntoBlock)
   (void)field;
 }
 
+TEST(DistributedIDA, BOTH_ImmutableStateAndDerivativeSumMaterializesIntoBlock)
+{
+  using namespace dealii;
+  using namespace ImmersX;
+  const auto rank = Utilities::MPI::this_mpi_process(MPI_COMM_WORLD);
+  const auto size = Utilities::MPI::n_mpi_processes(MPI_COMM_WORLD);
+  IndexSet   owned(size);
+  owned.add_index(rank);
+
+  const auto make_matrix = [&](const bool add_off_diagonal) {
+    DynamicSparsityPattern sparsity(size, size, owned);
+    sparsity.add(rank, rank);
+    if (add_off_diagonal && size > 1)
+      sparsity.add(rank, (rank + 1) % size);
+    auto matrix = std::make_shared<ImmersXLA::MPI::SparseMatrix>();
+    matrix->reinit(owned, owned, sparsity, MPI_COMM_WORLD);
+    return matrix;
+  };
+  const auto state_matrix = make_matrix(false);
+  state_matrix->set(rank, rank, 2. + rank);
+  state_matrix->compress(VectorOperation::insert);
+  const auto derivative_matrix = make_matrix(true);
+  derivative_matrix->set(rank, rank, 5. + rank);
+  if (size > 1)
+    derivative_matrix->set(rank, (rank + 1) % size, -1.);
+  derivative_matrix->compress(VectorOperation::insert);
+
+  unsigned int state_materialize_calls = 0, state_materialize_into_calls = 0;
+  unsigned int derivative_materialize_calls      = 0,
+               derivative_materialize_into_calls = 0;
+  Adapter::Composition composition(MPI_COMM_WORLD);
+  composition.add(
+    [&](auto &builder) {
+      using Model  = typename std::decay_t<decltype(builder)>::Model;
+      const auto u = builder.differential_field("u", owned);
+      const typename Model::MatrixOperatorFactory state_factory =
+        [state_matrix, &state_materialize_calls, &state_materialize_into_calls](
+          const auto &) {
+          const std::shared_ptr<const ImmersXLA::MPI::SparseMatrix> source =
+            state_matrix;
+          auto op        = matrix_operator<FieldVector>(source);
+          op.materialize = [source, &state_materialize_calls]() {
+            ++state_materialize_calls;
+            return detail::clone_matrix(*source);
+          };
+          op.materialize_into =
+            [source, &state_materialize_into_calls](auto &destination) {
+              ++state_materialize_into_calls;
+              detail::copy_matrix(destination, *source);
+            };
+          return op;
+        };
+      const typename Model::MatrixOperatorFactory derivative_factory =
+        [derivative_matrix,
+         &derivative_materialize_calls,
+         &derivative_materialize_into_calls](const auto &) {
+          const std::shared_ptr<const ImmersXLA::MPI::SparseMatrix> source =
+            derivative_matrix;
+          auto op        = matrix_operator<FieldVector>(source);
+          op.materialize = [source, &derivative_materialize_calls]() {
+            ++derivative_materialize_calls;
+            return detail::clone_matrix(*source);
+          };
+          op.materialize_into =
+            [source, &derivative_materialize_into_calls](auto &destination) {
+              ++derivative_materialize_into_calls;
+              detail::copy_matrix(destination, *source);
+            };
+          return op;
+        };
+      builder.term(u, "state and rate")
+        .state(u, state_factory)
+        .derivative(u, derivative_factory);
+      return u;
+    },
+    "immutable matrix sum");
+
+  const auto state  = composition.make_state();
+  const auto dot    = composition.make_state();
+  const auto blocks = composition.block_matrix(state, &dot, 3.);
+  EXPECT_EQ(state_materialize_calls, 0u);
+  EXPECT_EQ(state_materialize_into_calls, 0u);
+  EXPECT_EQ(derivative_materialize_calls, 0u);
+  EXPECT_EQ(derivative_materialize_into_calls, 0u);
+  EXPECT_DOUBLE_EQ(blocks.block(0, 0).el(rank, rank), 17. + 4. * rank);
+  if (size > 1)
+    {
+      EXPECT_DOUBLE_EQ(blocks.block(0, 0).el(rank, (rank + 1) % size), -3.);
+    }
+}
+
 TEST(DistributedIDA, BOTH_LinearizationRetainsMixedMatrixAndMatrixFreeTerms)
 {
   using namespace dealii;
