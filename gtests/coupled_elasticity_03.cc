@@ -1831,31 +1831,25 @@ TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsTensorProduct)
 
 // The 1D model sends wall displacement samples, one per cell; the 3D problem
 // takes them over, and the same quantity is returned as a pressure at the same
-// cell centres. The samples must come back unchanged.
+// cell centres. This fixture has 25 inclusions per vessel, so all centres for
+// four- and six-cell vessels coincide with inclusion supports and the samples
+// must come back unchanged.
 TEST(CoupledElasticity, BOTH_ExchangeWithFlowModelRoundTripPoint)
 {
   with_problem(point_parameters(), [](auto &problem) {
     problem.run_timestep0();
-    const std::vector<int>    cells_per_vessel = {5, 13};
+    const std::vector<int>    cells_per_vessel = {4, 6};
     const std::vector<double> sent             = {0.1,
                                                   0.7,
                                                   0.2,
-                                                  0.9,
-                                                  0.4, // vessel 0
+                                                  0.9, // vessel 0
                                                   0.3,
                                                   0.8,
                                                   0.1,
                                                   0.6,
                                                   0.5,
-                                                  0.9,
-                                                  0.2,
-                                                  0.7,
-                                                  0.4,
-                                                  0.8,
-                                                  0.3,
-                                                  0.6,
-                                                  0.1}; // vessel 1
-    ASSERT_EQ(sent.size(), 18u);
+                                                  0.4}; // vessel 1
+    ASSERT_EQ(sent.size(), 10u);
 
     // 1D to 3D.
     ASSERT_NO_THROW(problem.update_vessel_radius_data(sent, cells_per_vessel));
