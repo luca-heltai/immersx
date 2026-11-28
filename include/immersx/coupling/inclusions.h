@@ -1019,8 +1019,9 @@ namespace ImmersX
     /**
      * Update inclusion data by vessel-wise sampled profiles.
      *
-     * The samples of a vessel are equally spaced from its first to its last
-     * inclusion and interpolated linearly. A single sample is a constant
+     * The samples are cell-centred and equally spaced along each vessel.
+     * Inclusion values are interpolated linearly from those centres and
+     * extended constantly to the vessel ends. A single sample is a constant
      * value. A vessel with a single inclusion cannot hold a profile and gets
      * the mean of its samples, the counterpart of the single value that
      * CoupledElasticityProblem::split_pressure_over_dofs() returns for it.
@@ -1072,12 +1073,25 @@ namespace ImmersX
             }
           else
             {
-              // The samples are equally spaced from the first to the last
-              // inclusion of the vessel, in the order of the inclusions file.
+              // Samples represent cell centres at (j + 1/2) / N. Extend the
+              // profile constantly where the end inclusions lie beyond the
+              // first and last cell centres.
               for (unsigned int i = 0; i < N1; ++i)
                 {
-                  const double X = static_cast<double>(i) * (N2 - 1) / (N1 - 1);
-                  const auto   j =
+                  const double X = static_cast<double>(i) * N2 / (N1 - 1) - 0.5;
+                  if (X <= 0.)
+                    {
+                      update_single_inclusion_data_along_normal(
+                        current_inclusions[i], current_new_data.front());
+                      continue;
+                    }
+                  if (X >= N2 - 1)
+                    {
+                      update_single_inclusion_data_along_normal(
+                        current_inclusions[i], current_new_data.back());
+                      continue;
+                    }
+                  const auto j =
                     std::min(static_cast<std::size_t>(std::floor(X)), N2 - 2);
                   const double w = X - static_cast<double>(j);
                   update_single_inclusion_data_along_normal(

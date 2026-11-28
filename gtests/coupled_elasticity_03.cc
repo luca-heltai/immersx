@@ -283,19 +283,33 @@ namespace
     return values;
   }
 
-  // Value at inclusion k of n of the samples placed at equal distances from
-  // the first to the last inclusion of a vessel, interpolated linearly. A
-  // single sample is a constant value.
+  // Value at normalized position s of samples placed equally from the first
+  // to the last inclusion of a vessel, interpolated linearly.
   double
-  interpolated_sample(const std::vector<double> &samples,
-                      const unsigned int         k,
-                      const unsigned int         n)
+  interpolated_sample(const std::vector<double> &samples, const double s)
   {
     if (samples.size() == 1)
       return samples[0];
-    const double x = k * (samples.size() - 1.) / (n - 1.);
+    const double x = std::clamp(s, 0., 1.) * (samples.size() - 1.);
     const auto   j =
       std::min(static_cast<std::size_t>(std::floor(x)), samples.size() - 2);
+    const double w = x - static_cast<double>(j);
+    return (1 - w) * samples[j] + w * samples[j + 1];
+  }
+
+  // Value at normalized position s of samples placed at cell centres and
+  // extended constantly to the vessel ends.
+  double
+  interpolated_cell_samples(const std::vector<double> &samples, const double s)
+  {
+    if (samples.size() == 1)
+      return samples[0];
+    const double x = std::clamp(s, 0., 1.) * samples.size() - 0.5;
+    if (x <= 0.)
+      return samples.front();
+    if (x >= samples.size() - 1)
+      return samples.back();
+    const auto   j = static_cast<std::size_t>(std::floor(x));
     const double w = x - static_cast<double>(j);
     return (1 - w) * samples[j] + w * samples[j + 1];
   }
@@ -788,8 +802,8 @@ TEST(CoupledElasticity, BOTH_PressureRemovesInteriorStressTensorProduct)
 // update_vessel_radius_data(new_data, cells_per_vessel)
 // -----------------------------------------------------------------------------
 
-// Two cells per vessel give the values at the two ends of the vessel. The
-// inclusions in between get the linear interpolation of these values.
+// The samples are at cell centres. End inclusions beyond those centres get
+// the nearest cell value, and the inclusions between centres get interpolation.
 TEST(CoupledElasticity, BOTH_UpdateVesselRadiusDataByCellsPoint)
 {
   with_problem(point_parameters(), [](auto &problem) {
@@ -799,9 +813,9 @@ TEST(CoupledElasticity, BOTH_UpdateVesselRadiusDataByCellsPoint)
     for (unsigned int vessel = 0; vessel < 2; ++vessel)
       for (unsigned int k = 0; k < 25; ++k)
         {
-          const double first    = ends[2 * vessel];
-          const double last     = ends[2 * vessel + 1];
-          const double expected = first + (last - first) * k / 24.;
+          const double expected =
+            interpolated_cell_samples({ends[2 * vessel], ends[2 * vessel + 1]},
+                                      k / 24.);
           EXPECT_NEAR(problem.inclusions.inclusions_data[25 * vessel + k][3],
                       expected,
                       1e-12)
@@ -856,7 +870,7 @@ TEST(CoupledElasticity, BOTH_UpdateVesselRadiusDataByCellsSingleInclusionPoint)
                                           {3, 4}));
       for (unsigned int k = 0; k < 49; ++k)
         EXPECT_NEAR(problem.inclusions.inclusions_data[k][3],
-                    interpolated_sample(vessel_0, k, 49),
+                    interpolated_cell_samples(vessel_0, k / 48.),
                     1e-12)
           << "inclusion " << k;
       EXPECT_NEAR(problem.inclusions.inclusions_data[49][3], 0.45, 1e-12);
@@ -883,7 +897,7 @@ TEST(CoupledElasticity, BOTH_UpdateVesselRadiusDataByCellsInterpolatesPoint)
     for (unsigned int vessel = 0; vessel < 2; ++vessel)
       for (unsigned int k = 0; k < 25; ++k)
         EXPECT_NEAR(problem.inclusions.inclusions_data[25 * vessel + k][3],
-                    interpolated_sample(samples[vessel], k, 25),
+                    interpolated_cell_samples(samples[vessel], k / 24.),
                     1e-12)
           << "vessel " << vessel << ", inclusion " << k;
   });
@@ -893,9 +907,8 @@ TEST(CoupledElasticity, BOTH_UpdateVesselRadiusDataByCellsInterpolatesPoint)
 // split_pressure_over_dofs()
 // -----------------------------------------------------------------------------
 
-// Inclusion i has pressure i. Each vessel has 25 inclusions and 49 cells, so
-// cell c of vessel v lies at inclusion 25 v + c / 2 and gets that pressure by
-// linear interpolation.
+// Inclusion i has pressure i. Each vessel has 25 inclusions. Cell centres are
+// sampled between the first and last inclusion.
 TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsPoint)
 {
   with_problem(point_parameters(), [](auto &problem) {
@@ -915,15 +928,16 @@ TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsPoint)
       {
         ASSERT_EQ(split[vessel].size(), 49u);
         for (unsigned int c = 0; c < 49; ++c)
-          EXPECT_NEAR(split[vessel][c], 25. * vessel + c / 2., 1e-12)
+          EXPECT_NEAR(split[vessel][c],
+                      25. * vessel + 24. * (c + 0.5) / 49.,
+                      1e-12)
             << "vessel " << vessel << ", cell " << c;
       }
   });
 }
 
-// With one cell per inclusion, cell c of vessel v gets the pressure of
-// inclusion 25 v + c. The pressure is not linear in the inclusion index, so
-// this also checks that no interpolation happens between inclusions.
+// The pressure is not linear in the inclusion index, so this checks
+// interpolation to cell centres rather than selecting endpoint inclusions.
 TEST(CoupledElasticity,
      BOTH_SplitPressureOverInclusionsOneCellPerInclusionPoint)
 {
@@ -938,10 +952,14 @@ TEST(CoupledElasticity,
     for (unsigned int vessel = 0; vessel < 2; ++vessel)
       {
         ASSERT_EQ(split[vessel].size(), 25u);
+        std::vector<double> vessel_pressure(25);
+        for (unsigned int k = 0; k < 25; ++k)
+          vessel_pressure[k] = std::pow(25. * vessel + k, 2);
         for (unsigned int c = 0; c < 25; ++c)
           {
-            const double i = 25. * vessel + c;
-            EXPECT_NEAR(split[vessel][c], i * i, 1e-12)
+            EXPECT_NEAR(split[vessel][c],
+                        interpolated_sample(vessel_pressure, (c + 0.5) / 25.),
+                        1e-12)
               << "vessel " << vessel << ", cell " << c;
           }
       }
@@ -966,11 +984,8 @@ TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsOneCellPoint)
   });
 }
 
-// Vessels with different numbers of cells, and a pressure that is not linear
-// in the inclusion index: cell c of a vessel with n cells lies at position
-// c (25 - 1) / (n - 1) along the inclusions of the vessel, and its pressure is
-// the linear interpolation of the two neighboring inclusions. The first and
-// last cells get the pressure of the first and last inclusions.
+// Vessels with different numbers of cells and a pressure that is not linear
+// in the inclusion index: each cell receives the pressure at its centre.
 TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsInterpolatesPoint)
 {
   with_problem(point_parameters(), [](auto &problem) {
@@ -991,11 +1006,11 @@ TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsInterpolatesPoint)
         ASSERT_EQ(split[vessel].size(), static_cast<unsigned>(n_cells[vessel]));
         for (int c = 0; c < n_cells[vessel]; ++c)
           EXPECT_NEAR(split[vessel][c],
-                      interpolated_sample(vessel_pressure, c, n_cells[vessel]),
+                      interpolated_sample(vessel_pressure,
+                                          (static_cast<double>(c) + 0.5) /
+                                            n_cells[vessel]),
                       1e-12)
             << "vessel " << vessel << ", cell " << c;
-        EXPECT_DOUBLE_EQ(split[vessel].front(), vessel_pressure.front());
-        EXPECT_DOUBLE_EQ(split[vessel].back(), vessel_pressure.back());
       }
   });
 }
@@ -1023,7 +1038,8 @@ TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsSingleInclusionPoint)
                  ASSERT_EQ(split[0].size(), 3u);
                  for (unsigned int c = 0; c < 3; ++c)
                    EXPECT_NEAR(split[0][c],
-                               interpolated_sample(vessel_pressure, c, 3),
+                               interpolated_sample(
+                                 vessel_pressure, (c + 0.5) / 3.),
                                1e-12)
                      << "cell " << c;
                  ASSERT_EQ(split[1].size(), 4u);
@@ -1605,9 +1621,9 @@ TEST(CoupledElasticity, BOTH_UpdateVesselRadiusDataPerVesselTensorProduct)
   });
 }
 
-// Samples per vessel are equally spaced in arc length from the first to the
-// last end of the vessel and interpolated linearly: 0, 1, 2 on vessel 0 at
-// x = -1, -0.5, 0 and 5, 7 on vessel 1 at x = 0, 1.
+// Samples per vessel are equally spaced at the cell centres and interpolated
+// linearly: 0, 1, 2 on vessel 0 at x = -5/6, -1/2, -1/6 and 5, 7 on vessel 1
+// at x = 1/4, 3/4. The ends are extended constantly.
 TEST(CoupledElasticity, BOTH_UpdateVesselRadiusDataByCellsTensorProduct)
 {
   with_problem(two_vessel_tensor_parameters(), [](auto &problem) {
@@ -1615,7 +1631,21 @@ TEST(CoupledElasticity, BOTH_UpdateVesselRadiusDataByCellsTensorProduct)
     ASSERT_NO_THROW(
       problem.update_vessel_radius_data({0., 1., 2., 5., 7.}, {3, 2}));
     check_tensor_wall_data(problem, [](unsigned int vessel, const Point<3> &p) {
-      return vessel == 0 ? 2. * (p[0] + 1.) : 5. + 2. * p[0];
+      if (vessel == 0)
+        {
+          if (p[0] <= -5. / 6.)
+            return 0.;
+          if (p[0] <= -0.5)
+            return 3. * (p[0] + 5. / 6.);
+          if (p[0] <= -1. / 6.)
+            return 1. + 3. * (p[0] + 0.5);
+          return 2.;
+        }
+      if (p[0] <= 0.25)
+        return 5.;
+      if (p[0] <= 0.75)
+        return 5. + 4. * (p[0] - 0.25);
+      return 7.;
     });
   });
 }
@@ -1775,10 +1805,10 @@ TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsTensorProduct)
       ASSERT_EQ(split[0].size(), 3u);
       ASSERT_EQ(split[1].size(), 2u);
       for (unsigned int j = 0; j < 3; ++j)
-        EXPECT_NEAR(split[0][j], expected(-1. + 0.5 * j), 1e-12)
+        EXPECT_NEAR(split[0][j], expected(-1. + (j + 0.5) / 3.), 1e-12)
           << "vessel 0, sample " << j;
       for (unsigned int j = 0; j < 2; ++j)
-        EXPECT_NEAR(split[1][j], expected(1. * j), 1e-12)
+        EXPECT_NEAR(split[1][j], expected((j + 0.5) / 2.), 1e-12)
           << "vessel 1, sample " << j;
 
       const auto means     = problem.split_pressure_over_dofs({1, 1}, pressure);
@@ -1801,11 +1831,8 @@ TEST(CoupledElasticity, BOTH_SplitPressureOverInclusionsTensorProduct)
 // -----------------------------------------------------------------------------
 
 // The 1D model sends wall displacement samples, one per cell; the 3D problem
-// takes them over, and the same quantity is returned as a pressure and
-// interpolated to the same cells. Both directions place a cell at the same
-// position along its vessel, so the samples must come back unchanged. Vessel 0
-// has 5 cells and 25 inclusions, so cell j lies at inclusion 6 j; vessel 1 has
-// 13 cells, so cell j lies at inclusion 25 + 2 j. Any values come back exactly.
+// takes them over, and the same quantity is returned as a pressure at the same
+// cell centres. The samples must come back unchanged.
 TEST(CoupledElasticity, BOTH_ExchangeWithFlowModelRoundTripPoint)
 {
   with_problem(point_parameters(), [](auto &problem) {
@@ -1873,35 +1900,46 @@ TEST(CoupledElasticity, BOTH_ExchangeWithFlowModelPerVesselPoint)
   });
 }
 
-// Tensor-product coupling. The reduced grid has the vertices x = -1, -0.5, 0,
-// 0.5, 1; vessel 0 is [-1, 0] and vessel 1 is [0, 1]. The 1D model sends three
-// samples for vessel 0, at x = -1, -0.5, 0, and two for vessel 1, at x = 0, 1.
-// The values increase and agree at x = 0, so that one finite element function
-// describes both vessels. The wall data reaching the quadrature points are
-// checked, then the multiplier is set to the same function in both modes, the
-// pressure is computed, and its interpolation to the same cells must be the
-// samples times 2 k, where k is the (nearly 1/2) factor of the section.
+// Tensor-product coupling. The reduced grid has vertices x = -1, -0.5, 0,
+// 0.5, 1; vessel 0 is [-1, 0] and vessel 1 is [0, 1]. Samples are at the 1D
+// cell centres: -5/6, -1/2, -1/6 on vessel 0 and 1/4, 3/4 on vessel 1. The
+// The wall data reaching the quadrature points are checked against the
+// cell-centred profile with constant endpoint extension. The pressure profile
+// is set independently, then interpolation to the same cell centres must
+// return the samples times 2 k.
 TEST(CoupledElasticity, BOTH_ExchangeWithFlowModelRoundTripTensorProduct)
 {
   with_problem(
     two_vessel_tensor_parameters({multiplier_only}), [](auto &problem) {
       problem.run_timestep0();
       const std::vector<int>    cells_per_vessel = {3, 2};
-      const std::vector<double> sent             = {0.2, 0.9, 1.0, 1.0, 1.6};
-      const auto                profile          = [](const double x) {
-        if (x <= -0.5)
-          return 0.2 + 1.4 * (x + 1.);
-        if (x <= 0.)
-          return 0.9 + 0.2 * (x + 0.5);
-        return 1.0 + 0.6 * x;
+      const std::vector<double> sent = {7. / 6., 1.5, 11. / 6., 2.25, 2.75};
+      const auto wall_profile = [](const unsigned int vessel, const double x) {
+        if (vessel == 0)
+          {
+            if (x <= -5. / 6.)
+              return 7. / 6.;
+            if (x <= -0.5)
+              return 7. / 6. + x + 5. / 6.;
+            if (x <= -1. / 6.)
+              return 1.5 + x + 0.5;
+            return 11. / 6.;
+          }
+        if (x <= 0.25)
+          return 2.25;
+        if (x <= 0.75)
+          return 2.25 + x - 0.25;
+        return 2.75;
       };
+      const auto pressure_profile = [](const double x) { return 2. + x; };
 
       // 1D to 3D.
       ASSERT_NO_THROW(
         problem.update_vessel_radius_data(sent, cells_per_vessel));
-      check_tensor_wall_data(problem, [&](unsigned int, const Point<3> &p) {
-        return profile(p[0]);
-      });
+      check_tensor_wall_data(problem,
+                             [&](unsigned int vessel, const Point<3> &p) {
+                               return wall_profile(vessel, p[0]);
+                             });
 
       // 3D to 1D.
       const auto &reduced_dh =
@@ -1912,8 +1950,8 @@ TEST(CoupledElasticity, BOTH_ExchangeWithFlowModelRoundTripTensorProduct)
         VectorTools::interpolate(
           reduced_dh,
           FunctionFromFunctionObjects<3>(
-            {[&](const Point<3> &p) { return profile(p[0]); },
-             [&](const Point<3> &p) { return profile(p[0]); }}),
+            {[&](const Point<3> &p) { return pressure_profile(p[0]); },
+             [&](const Point<3> &p) { return pressure_profile(p[0]); }}),
           owned);
         lambda = owned;
       }
@@ -1922,7 +1960,7 @@ TEST(CoupledElasticity, BOTH_ExchangeWithFlowModelRoundTripTensorProduct)
       const Vector<double> returned(problem.vessel_pressure_pointwise);
       auto                 sorted = gather(problem.vessel_pressure_pointwise);
       std::sort(sorted.begin(), sorted.end());
-      const double k = sorted[0] / (2. * profile(-1.));
+      const double k = sorted[0] / (2. * pressure_profile(-1.));
       EXPECT_NEAR(k, 0.5, 3e-2);
 
       const auto received =
