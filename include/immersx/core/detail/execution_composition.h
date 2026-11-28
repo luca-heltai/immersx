@@ -3132,6 +3132,74 @@ namespace ImmersX::detail
                   dealii::ExcMessage(
                     "A derivative operator is not completely matrix-based."));
 
+      // When both terms expose immutable distributed matrices, assemble their
+      // weighted sum directly into the destination block. Materializing a
+      // temporary sum here and then copying it into the block would keep two
+      // full sparse matrices alive at once for large Jacobian blocks.
+      if (destination != nullptr && materialized_into != nullptr &&
+          state_matrix.has_value() && derivative_matrix.has_value() &&
+          state_matrix->immutable && derivative_matrix->immutable &&
+          state_matrix->observes_matrix && derivative_matrix->observes_matrix &&
+          state_matrix->source_matrix() != nullptr &&
+          derivative_matrix->source_matrix() != nullptr)
+        if constexpr (detail::has_distributed_partitions<MatrixType>::value)
+          {
+            const auto &state_source = *state_matrix->source_matrix();
+            const auto &rate_source  = *derivative_matrix->source_matrix();
+            AssertThrow(state_source.m() == rate_source.m() &&
+                          state_source.n() == rate_source.n(),
+                        dealii::ExcMessage(
+                          "State and derivative matrices have incompatible "
+                          "dimensions."));
+            const auto row_partition =
+              state_source.locally_owned_range_indices();
+            const auto column_partition =
+              state_source.locally_owned_domain_indices();
+            AssertThrow(row_partition ==
+                            rate_source.locally_owned_range_indices() &&
+                          column_partition ==
+                            rate_source.locally_owned_domain_indices(),
+                        dealii::ExcMessage(
+                          "State and derivative matrices have incompatible "
+                          "distributed partitions."));
+
+            dealii::DynamicSparsityPattern sparsity(state_source.m(),
+                                                    state_source.n(),
+                                                    row_partition);
+            const auto add_graph = [&](const MatrixType &source) {
+              // Trilinos end(row) scans forward to the next nonempty row.
+              for (const auto row : row_partition)
+                if (source.row_length(row) != 0)
+                  for (auto entry = source.begin(row), end = source.end(row);
+                       entry != end;
+                       ++entry)
+                    sparsity.add(row, entry->column());
+            };
+            add_graph(state_source);
+            add_graph(rate_source);
+            destination->reinit(row_partition,
+                                column_partition,
+                                sparsity,
+                                state_source.get_mpi_communicator(),
+                                false);
+            const auto add_values = [&](const MatrixType &source,
+                                        const double      factor) {
+              for (const auto row : row_partition)
+                if (source.row_length(row) != 0)
+                  for (auto entry = source.begin(row), end = source.end(row);
+                       entry != end;
+                       ++entry)
+                    destination->add(row,
+                                     entry->column(),
+                                     factor * entry->value());
+            };
+            add_values(state_source, 1.);
+            add_values(rate_source, alpha);
+            destination->compress(dealii::VectorOperation::add);
+            *materialized_into = true;
+            return {};
+          }
+
       std::vector<typename Model::MatrixOperator> matrices;
       if (state_matrix.has_value())
         matrices.push_back(*state_matrix);
