@@ -34,16 +34,21 @@ namespace ImmersX
 {
   namespace
   {
-    // Value at normalized position s in [0, 1] of samples equally spaced from
-    // s = 0 to s = 1, interpolated linearly. A single sample is constant.
+    // Value at normalized position s in [0, 1] of samples at equally spaced
+    // cell centres, interpolated linearly and extended constantly at the ends.
+    // A single sample is constant.
     double
-    interpolate_samples(const std::vector<double> &samples, const double s)
+    interpolate_cell_samples(const std::vector<double> &samples, const double s)
     {
       AssertThrow(!samples.empty(), ExcMessage("No samples to interpolate."));
       if (samples.size() == 1)
         return samples[0];
-      const double x = std::clamp(s, 0., 1.) * (samples.size() - 1);
-      const auto   j =
+      const double x = std::clamp(s, 0., 1.) * samples.size() - 0.5;
+      if (x <= 0.)
+        return samples.front();
+      if (x >= samples.size() - 1)
+        return samples.back();
+      const auto j =
         std::min(static_cast<std::size_t>(std::floor(x)), samples.size() - 2);
       const double w = x - static_cast<double>(j);
       return (1 - w) * samples[j] + w * samples[j + 1];
@@ -866,7 +871,7 @@ namespace ImmersX
         const double s = arc.first_arc_length +
                          t * (arc.second_arc_length - arc.first_arc_length);
         const double value =
-          interpolate_samples(wall_displacement_samples[arc.vessel], s);
+          interpolate_cell_samples(wall_displacement_samples[arc.vessel], s);
         std::vector<double> coefficients(selection.size(), 0.);
         for (unsigned int c = 0; c < selection.size(); ++c)
           if (selection[c] == spacedim || selection[c] == 2 * spacedim + 1)
@@ -1291,12 +1296,12 @@ namespace ImmersX
               }
             else
               {
-                // The cells are equally spaced from the first to the last
-                // inclusion of the vessel, in the order of the inclusions file.
+                // Sample the inclusion pressure profile at the cell centres
+                // along the vessel.
                 for (int cell = 0; cell < N2; ++cell)
                   {
                     const double X =
-                      static_cast<double>(cell) * (N1 - 1) / (N2 - 1);
+                      (static_cast<double>(cell) + 0.5) * (N1 - 1) / N2;
                     const auto j =
                       std::min(static_cast<std::size_t>(std::floor(X)), N1 - 2);
                     const double w = X - static_cast<double>(j);
@@ -1370,7 +1375,7 @@ namespace ImmersX
               }
             else
               for (int j = 0; j < n; ++j)
-                samples[j] = value_at(static_cast<double>(j) / (n - 1));
+                samples[j] = value_at((static_cast<double>(j) + 0.5) / n);
             split_pressure.push_back(samples);
           }
         return split_pressure;
