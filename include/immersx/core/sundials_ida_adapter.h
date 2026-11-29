@@ -63,6 +63,88 @@ namespace ImmersX
       using dealii::RecoverableUserCallbackError::RecoverableUserCallbackError;
     };
 
+    /** Best direct-refinement candidate and the residuals tried so far. */
+    struct MumpsRefinementResult
+    {
+      unsigned int attempted_corrections = 0;
+      double       best_defect_norm = std::numeric_limits<double>::infinity();
+      std::vector<double> defect_history;
+    };
+
+    /** Keep only finite candidates that strictly reduce the true residual. */
+    template <typename VectorType>
+    bool
+    mumps_keep_best_candidate(VectorType  &candidate,
+                              const double candidate_defect_norm,
+                              VectorType  &best_candidate,
+                              double      &best_defect_norm)
+    {
+      if (std::isfinite(candidate_defect_norm) &&
+          candidate_defect_norm < best_defect_norm)
+        {
+          best_candidate   = candidate;
+          best_defect_norm = candidate_defect_norm;
+          return true;
+        }
+      candidate = best_candidate;
+      candidate.compress(dealii::VectorOperation::insert);
+      return false;
+    }
+
+    /** Refine a direct solve while retaining its best true-residual candidate.
+     * A deteriorating correction ends direct refinement; the caller may then
+     * continue from the retained candidate with Krylov recovery.
+     */
+    template <typename VectorType>
+    MumpsRefinementResult
+    mumps_direct_refinement(
+      const dealii::LinearOperator<VectorType>                    &jacobian,
+      const std::function<void(const VectorType &, VectorType &)> &backsolve,
+      const VectorType                                            &rhs,
+      VectorType                                                  &solution,
+      VectorType                                                  &defect,
+      const unsigned int maximum_corrections,
+      const double       absolute_target)
+    {
+      MumpsRefinementResult result;
+      VectorType            correction, best_solution(solution);
+      jacobian.reinit_range_vector(defect, false);
+      jacobian.reinit_domain_vector(correction, false);
+      result.defect_history.reserve(maximum_corrections + 1);
+
+      jacobian.vmult(defect, solution);
+      defect.sadd(1., -1., rhs);
+      result.best_defect_norm = defect.l2_norm();
+      result.defect_history.push_back(result.best_defect_norm);
+
+      while (result.attempted_corrections < maximum_corrections &&
+             std::isfinite(result.best_defect_norm) &&
+             result.best_defect_norm > absolute_target)
+        {
+          correction = 0.;
+          backsolve(defect, correction);
+          solution -= correction;
+          solution.compress(dealii::VectorOperation::insert);
+          ++result.attempted_corrections;
+
+          jacobian.vmult(defect, solution);
+          defect.sadd(1., -1., rhs);
+          const double candidate_defect_norm = defect.l2_norm();
+          result.defect_history.push_back(candidate_defect_norm);
+          if (!mumps_keep_best_candidate(solution,
+                                         candidate_defect_norm,
+                                         best_solution,
+                                         result.best_defect_norm))
+            {
+              jacobian.vmult(defect, solution);
+              defect.sadd(1., -1., rhs);
+              result.best_defect_norm = defect.l2_norm();
+              break;
+            }
+        }
+      return result;
+    }
+
     /** Minimize a stalled direct-solve defect using the existing backsolve.
      * The caller must independently check the original Jacobian residual:
      * FGMRES's projected residual is not an acceptance criterion.
@@ -79,7 +161,7 @@ namespace ImmersX
     {
       if (maximum_iterations == 0)
         return 0;
-      VectorType residual, correction;
+      VectorType residual, correction, best_solution(solution);
       jacobian.reinit_range_vector(residual, false);
       jacobian.reinit_domain_vector(correction, false);
       jacobian.vmult(residual, solution);
@@ -128,12 +210,13 @@ namespace ImmersX
           jacobian.vmult(residual, solution);
           residual.sadd(-1., 1., rhs);
           const double next_norm = residual.l2_norm();
+          if (!mumps_keep_best_candidate(
+                solution, next_norm, best_solution, residual_norm))
+            break;
           // Projected convergence can precede convergence of the accumulated
           // solution. Restart on its true defect, without resetting the budget.
-          if (!std::isfinite(next_norm) || next_norm <= absolute_target ||
-              control.last_step() == 0 || next_norm >= residual_norm)
+          if (residual_norm <= absolute_target || control.last_step() == 0)
             break;
-          residual_norm = next_norm;
         }
       return iterations;
     }
@@ -1743,30 +1826,23 @@ namespace ImmersX
                   controls.mumps_relative_tolerance;
                 const unsigned int max_refinements =
                   controls.mumps_maximum_corrections;
-                const double        rhs_norm    = original_rhs.l2_norm();
-                double              defect_norm = 0.;
-                unsigned int        refinement  = 0;
-                std::vector<double> defect_history(max_refinements + 1);
-                for (;; ++refinement)
-                  {
-                    current_jacobian_->vmult(defect, dst);
-                    defect -= original_rhs;
-                    defect_norm                = defect.l2_norm();
-                    defect_history[refinement] = defect_norm;
-                    if (!std::isfinite(defect_norm) ||
-                        defect_norm <= relative_target * rhs_norm ||
-                        refinement == max_refinements)
-                      break;
-                    GlobalVectorType correction;
-                    composition_.reinit(correction);
-                    backsolve(defect, correction);
-                    dst -= correction;
-                    dst.compress(dealii::VectorOperation::insert);
-                  }
+                const double rhs_norm = original_rhs.l2_norm();
+                const auto   refinement_result =
+                  detail::mumps_direct_refinement<GlobalVectorType>(
+                    *current_jacobian_,
+                    backsolve,
+                    original_rhs,
+                    dst,
+                    defect,
+                    max_refinements,
+                    relative_target * rhs_norm);
                 unsigned int krylov_corrections = 0;
-                if (std::isfinite(defect_norm) &&
-                    defect_norm > relative_target * rhs_norm &&
-                    controls.mumps_maximum_krylov_corrections > 0)
+                const bool   use_krylov_recovery =
+                  std::isfinite(refinement_result.best_defect_norm) &&
+                  refinement_result.best_defect_norm >
+                    relative_target * rhs_norm &&
+                  controls.mumps_maximum_krylov_corrections > 0;
+                if (use_krylov_recovery)
                   {
                     krylov_corrections =
                       detail::mumps_krylov_refinement<GlobalVectorType>(
@@ -1776,6 +1852,10 @@ namespace ImmersX
                         dst,
                         controls.mumps_maximum_krylov_corrections,
                         relative_target * rhs_norm);
+                  }
+                double defect_norm = refinement_result.best_defect_norm;
+                if (use_krylov_recovery)
+                  {
                     current_jacobian_->vmult(defect, dst);
                     defect -= original_rhs;
                     defect_norm = defect.l2_norm();
@@ -1810,14 +1890,20 @@ namespace ImmersX
                       message << defect_norm / rhs_norm;
                     else
                       message << "undefined";
-                    message << ", correction solves = " << refinement
+                    message << ", best direct defect L2 norm = "
+                            << refinement_result.best_defect_norm
+                            << ", attempted direct correction solves = "
+                            << refinement_result.attempted_corrections
                             << ", Krylov correction iterations = "
-                            << krylov_corrections << ", defect L2 history = [";
-                    for (unsigned int i = 0; i <= refinement; ++i)
+                            << krylov_corrections
+                            << ", attempted direct defect L2 history = [";
+                    for (unsigned int i = 0;
+                         i < refinement_result.defect_history.size();
+                         ++i)
                       {
                         if (i != 0)
                           message << ", ";
-                        message << defect_history[i];
+                        message << refinement_result.defect_history[i];
                       }
                     message
                       << "]. Inspect native diagnostics and the workspace "
