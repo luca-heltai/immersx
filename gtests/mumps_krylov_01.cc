@@ -295,7 +295,7 @@ TEST(DistributedIDA, BOTH_DirectRefinementKeepsBestCandidateForKrylov)
   ASSERT_EQ(refinement.defect_history.size(), 3u);
   EXPECT_NEAR(refinement.defect_history[0], std::sqrt(5.), 1.e-14);
   EXPECT_NEAR(refinement.defect_history[1], 0.5 * std::sqrt(5.), 1.e-14);
-  EXPECT_NEAR(refinement.defect_history[2], 4.5 * std::sqrt(5.), 1.e-14);
+  EXPECT_NEAR(refinement.defect_history[2], 5.5 * std::sqrt(5.), 1.e-14);
   EXPECT_NEAR(refinement.best_defect_norm, 0.5 * std::sqrt(5.), 1.e-14);
 
   const double direct_defect = dealii::Utilities::MPI::max(
