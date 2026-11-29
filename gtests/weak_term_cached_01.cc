@@ -372,10 +372,16 @@ TEST(WeakTermNonmatching, BOTH_CachedLiftedReactionRetainsPairing)
 
   StateView<V> nonlinear_state(layout, 0.);
   V            eta_state(eta.locally_owned_dofs(), MPI_COMM_WORLD);
+  V            lambda_state;
   eta_state = 0.;
   eta_state.compress(VectorOperation::insert);
+  lambda_state.reinit(lambda.locally_owned_dofs(),
+                      lambda.locally_relevant_dofs(),
+                      MPI_COMM_WORLD);
+  lambda_state = multiplier;
+  lambda_state.update_ghost_values();
   nonlinear_state.bind(eta.field_id(), eta_state);
-  nonlinear_state.bind(lambda.field_id(), multiplier);
+  nonlinear_state.bind(lambda.field_id(), lambda_state);
   const EvaluationContext<V> nonlinear_context(0., nonlinear_state);
   const auto                 nonlinear_operator =
     nonlinear_model.state_matrix_operator(eta.field_id(),
@@ -391,9 +397,15 @@ TEST(WeakTermNonmatching, BOTH_CachedLiftedReactionRetainsPairing)
   V second_multiplier(lambda.locally_owned_dofs(), MPI_COMM_WORLD);
   second_multiplier = 3.;
   second_multiplier.compress(VectorOperation::insert);
+  V second_lambda_state;
+  second_lambda_state.reinit(lambda.locally_owned_dofs(),
+                             lambda.locally_relevant_dofs(),
+                             MPI_COMM_WORLD);
+  second_lambda_state = second_multiplier;
+  second_lambda_state.update_ghost_values();
   StateView<V> second_nonlinear_state(layout, 0.);
   second_nonlinear_state.bind(eta.field_id(), eta_state);
-  second_nonlinear_state.bind(lambda.field_id(), second_multiplier);
+  second_nonlinear_state.bind(lambda.field_id(), second_lambda_state);
   const EvaluationContext<V> second_nonlinear_context(0.,
                                                       second_nonlinear_state);
   const auto                 second_nonlinear_operator =
