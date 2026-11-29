@@ -377,6 +377,12 @@ namespace ImmersX
       mumps_blr_fgmres
     };
 
+    enum class MumpsScaling
+    {
+      automatic,
+      iterative_row_column
+    };
+
     enum class BlockPreconditioner
     {
       automatic,
@@ -889,6 +895,18 @@ namespace ImmersX
       mumps_workspace_relaxation_ = static_cast<int>(percentage);
     }
 
+    /** Select native or iterative row/column scaling for exact MUMPS solves.
+     * The default leaves ICNTL(8) at the MUMPS-selected value.
+     */
+    void
+    set_mumps_scaling(const MumpsScaling scaling)
+    {
+      AssertThrow(!connected_,
+                  dealii::ExcMessage(
+                    "Configure MUMPS scaling before solver initialization."));
+      mumps_scaling_ = scaling;
+    }
+
     /** Set MUMPS ICNTL(23), the working-memory limit in MB per rank.
      * Zero keeps MUMPS's automatic allocation. This is not a process RSS limit.
      */
@@ -1152,7 +1170,8 @@ namespace ImmersX
                 const MPI_Comm            communicator,
                 const std::optional<int> &workspace_relaxation,
                 const int                 memory_limit_mb,
-                const bool                output_details)
+                const bool                output_details,
+                const MumpsScaling        scaling)
       {
         umfpack_.reset();
 #  ifdef DEAL_II_WITH_MUMPS
@@ -1220,6 +1239,8 @@ namespace ImmersX
             if (workspace_relaxation)
               mumps_->get_icntl()[13] = *workspace_relaxation;
             mumps_->get_icntl()[22] = memory_limit_mb;
+            if (scaling == MumpsScaling::iterative_row_column)
+              mumps_->get_icntl()[7] = 8;
             mumps_->initialize(matrix);
             if (!output_details)
               {
@@ -1236,6 +1257,7 @@ namespace ImmersX
             (void)workspace_relaxation;
             (void)memory_limit_mb;
             (void)output_details;
+            (void)scaling;
             AssertThrow(
               false,
               dealii::ExcMessage(
@@ -1361,7 +1383,8 @@ namespace ImmersX
                             composition_.communicator(),
                             mumps_workspace_relaxation_,
                             mumps_memory_limit_mb_,
-                            mumps_output_details_);
+                            mumps_output_details_,
+                            mumps_scaling_);
           ++kinematic_factorizations_;
           kinematic_masses_[p]  = mass;
           kinematic_solvers_[p] = std::move(factor);
@@ -2559,7 +2582,8 @@ namespace ImmersX
                                        composition_.communicator(),
                                        mumps_workspace_relaxation_,
                                        mumps_memory_limit_mb_,
-                                       mumps_output_details_);
+                                       mumps_output_details_,
+                                       mumps_scaling_);
               pcout << "IDAAdapter: " << solver_name << " factorized "
                     << reduced.m() << " rows after second-order condensation ("
                     << coupled_rows << " coupled), "
@@ -2573,7 +2597,8 @@ namespace ImmersX
                                        composition_.communicator(),
                                        mumps_workspace_relaxation_,
                                        mumps_memory_limit_mb_,
-                                       mumps_output_details_);
+                                       mumps_output_details_,
+                                       mumps_scaling_);
               pcout << "IDAAdapter: " << solver_name << " factorized "
                     << monolithic->m() << " rows, "
                     << direct_solver_.n_entries() << " matrix entries."
@@ -2828,6 +2853,7 @@ namespace ImmersX
                   weight_evaluations_    = 0;
     bool                ramp_stop_armed_ = false, ramp_stop_released_ = false;
     std::optional<int>  mumps_workspace_relaxation_;
+    MumpsScaling        mumps_scaling_            = MumpsScaling::automatic;
     double              mumps_blr_tolerance_      = 1.e-5;
     unsigned int        mumps_blr_memory_limit_   = 0;
     int                 mumps_memory_limit_mb_    = 0;

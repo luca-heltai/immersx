@@ -214,6 +214,12 @@ override, each retains the native MUMPS default. This is allocation headroom,
 not a memory limit; the BLR per-rank working-memory limit remains under
 `Linear solver/MUMPS BLR/Memory limit MB per rank`.
 
+For exact `Linear solver/Type = mumps` factorizations, `Linear solver/MUMPS
+scaling = iterative-8` selects MUMPS iterative row/column scaling (ICNTL(8)=8), the more rigorous and more expensive variant.
+The default `automatic` leaves MUMPS's scaling selection unchanged. This
+setting does not affect the BLR FGMRES path, which already enables scaling
+before truncating its frontal matrices.
+
 The wall relation is imposed weakly. With (A) the flow area, (A_0) its
 reference area, (u) the solid displacement, (n) the radial direction and
 (lambda) the pressure-jump multiplier, the lifted kinematic row represents

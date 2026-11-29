@@ -378,6 +378,7 @@ namespace
     bool         setup_only                 = false;
     bool         parse_only                 = false;
     int          mumps_workspace_relaxation = -1;
+    std::string  mumps_scaling              = "automatic";
     unsigned int mumps_memory_limit_mb      = 0;
     bool         mumps_output_details       = false;
     double       displacement_tolerance = 0., velocity_tolerance = 0.,
@@ -408,6 +409,12 @@ namespace
       "Extra workspace percentage; -1 retains the MUMPS default.",
       ParameterAcceptor::prm,
       Patterns::Integer(-1));
+    coupled_solver.add_parameter(
+      "MUMPS scaling",
+      mumps_scaling,
+      "Scaling for exact MUMPS factorizations; automatic retains MUMPS's choice, iterative-8 selects the more rigorous (and more expensive) iterative row/column scaling, ICNTL(8)=8.",
+      ParameterAcceptor::prm,
+      Patterns::Selection("automatic|iterative-8"));
     coupling.add_parameter(
       "MUMPS memory limit MB per rank",
       mumps_memory_limit_mb,
@@ -832,6 +839,8 @@ namespace
     adapter.set_stop_at_output_times(stop_at_output_times);
     adapter.set_mumps_memory_limit_mb(mumps_memory_limit_mb);
     adapter.set_mumps_output_details(mumps_output_details);
+    if (mumps_scaling == "iterative-8")
+      adapter.set_mumps_scaling(Adapter::MumpsScaling::iterative_row_column);
     if (mumps_workspace_relaxation >= 0)
       adapter.set_mumps_workspace_relaxation(
         static_cast<unsigned int>(mumps_workspace_relaxation));
