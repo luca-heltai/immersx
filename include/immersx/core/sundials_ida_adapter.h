@@ -113,7 +113,7 @@ namespace ImmersX
       result.defect_history.reserve(maximum_corrections + 1);
 
       jacobian.vmult(defect, solution);
-      defect.sadd(-1., 1., rhs);
+      defect.sadd(1., -1., rhs);
       result.best_defect_norm = defect.l2_norm();
       result.defect_history.push_back(result.best_defect_norm);
 
@@ -128,7 +128,7 @@ namespace ImmersX
           ++result.attempted_corrections;
 
           jacobian.vmult(defect, solution);
-          defect.sadd(-1., 1., rhs);
+          defect.sadd(1., -1., rhs);
           const double candidate_defect_norm = defect.l2_norm();
           result.defect_history.push_back(candidate_defect_norm);
           if (!mumps_keep_best_candidate(solution,
@@ -137,7 +137,7 @@ namespace ImmersX
                                          result.best_defect_norm))
             {
               jacobian.vmult(defect, solution);
-              defect.sadd(-1., 1., rhs);
+              defect.sadd(1., -1., rhs);
               result.best_defect_norm = defect.l2_norm();
               break;
             }
