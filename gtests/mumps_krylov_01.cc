@@ -244,4 +244,82 @@ TEST(DistributedIDA, BOTH_KrylovRejectsRoundedAwayCorrection)
       EXPECT_DOUBLE_EQ(solution[1], 1.);
     }
 }
+
+TEST(DistributedIDA, BOTH_DirectRefinementKeepsBestCandidateForKrylov)
+{
+  const auto       comm  = MPI_COMM_WORLD;
+  const bool       owner = dealii::Utilities::MPI::this_mpi_process(comm) == 0;
+  dealii::IndexSet owned(2);
+  if (owner)
+    owned.add_range(0, 2);
+  Vector rhs(owned, comm), solution(owned, comm), defect(owned, comm);
+  if (owner)
+    {
+      rhs[0] = 2.;
+      rhs[1] = -1.;
+    }
+  rhs.compress(dealii::VectorOperation::insert);
+  solution.compress(dealii::VectorOperation::insert);
+
+  dealii::LinearOperator<Vector> matrix;
+  matrix.reinit_range_vector = [owned, comm](Vector &v, bool) {
+    v.reinit(owned, comm);
+  };
+  matrix.reinit_domain_vector = matrix.reinit_range_vector;
+  matrix.vmult                = [owner](Vector &dst, const Vector &src) {
+    if (owner)
+      {
+        dst[0] = src[0];
+        dst[1] = src[1];
+      }
+    dst.compress(dealii::VectorOperation::insert);
+  };
+
+  unsigned int                                        direct_solves = 0;
+  const std::function<void(const Vector &, Vector &)> direct_backsolve =
+    [owner, &direct_solves](const Vector &src, Vector &dst) {
+      ++direct_solves;
+      if (owner)
+        {
+          const double scale = direct_solves == 1 ? 0.5 : -10.;
+          dst[0]             = scale * src[0];
+          dst[1]             = scale * src[1];
+        }
+      dst.compress(dealii::VectorOperation::insert);
+    };
+  const auto refinement = ImmersX::detail::mumps_direct_refinement<Vector>(
+    matrix, direct_backsolve, rhs, solution, defect, 3, 1.e-12);
+
+  EXPECT_EQ(direct_solves, 2u);
+  EXPECT_EQ(refinement.attempted_corrections, 2u);
+  ASSERT_EQ(refinement.defect_history.size(), 3u);
+  EXPECT_NEAR(refinement.defect_history[0], std::sqrt(5.), 1.e-14);
+  EXPECT_NEAR(refinement.defect_history[1], 0.5 * std::sqrt(5.), 1.e-14);
+  EXPECT_NEAR(refinement.defect_history[2], 4.5 * std::sqrt(5.), 1.e-14);
+  EXPECT_NEAR(refinement.best_defect_norm, 0.5 * std::sqrt(5.), 1.e-14);
+
+  const double direct_defect = dealii::Utilities::MPI::max(
+    owner ? std::hypot(solution[0] - rhs[0], solution[1] - rhs[1]) : 0., comm);
+  EXPECT_NEAR(direct_defect, refinement.best_defect_norm, 1.e-14);
+  if (owner)
+    {
+      EXPECT_DOUBLE_EQ(solution[0], 1.);
+      EXPECT_DOUBLE_EQ(solution[1], -0.5);
+    }
+
+  const std::function<void(const Vector &, Vector &)> exact_backsolve =
+    [owner](const Vector &src, Vector &dst) {
+      if (owner)
+        {
+          dst[0] = src[0];
+          dst[1] = src[1];
+        }
+      dst.compress(dealii::VectorOperation::insert);
+    };
+  ImmersX::detail::mumps_krylov_refinement<Vector>(
+    matrix, exact_backsolve, rhs, solution, 2, 1.e-12);
+  const double final_defect = dealii::Utilities::MPI::max(
+    owner ? std::hypot(solution[0] - rhs[0], solution[1] - rhs[1]) : 0., comm);
+  EXPECT_LE(final_defect, 1.e-12);
+}
 #endif
