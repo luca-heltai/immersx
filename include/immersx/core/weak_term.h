@@ -3890,6 +3890,8 @@ namespace ImmersX
         result.materialize_into = [matrix](MatrixType &destination) {
           copy_matrix(destination, *matrix);
         };
+        // Later assemblies create a different matrix for a new context.
+        result.immutable = true;
         return result;
       }
 
@@ -4259,6 +4261,8 @@ namespace ImmersX
         result.materialize_into = [matrix](MatrixType &destination) {
           copy_matrix(destination, *matrix);
         };
+        // Later assemblies create a different matrix for a new context.
+        result.immutable = true;
         return result;
       }
 
