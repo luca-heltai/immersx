@@ -2401,17 +2401,24 @@ TEST(WeakTerm, MPI_NonlinearSquareLawReusesDistributedSparsity)
   const auto matrix_initializations_before =
     detail::weak_term_matrix_initializations.load();
 #endif
-  const auto first_jacobian =
-    model.state_operator(target.field_id(), source.field_id(), first_context);
-  const auto second_jacobian =
-    model.state_operator(target.field_id(), source.field_id(), second_context);
+  const auto first_jacobian  = model.state_matrix_operator(target.field_id(),
+                                                          source.field_id(),
+                                                          first_context);
+  const auto second_jacobian = model.state_matrix_operator(target.field_id(),
+                                                           source.field_id(),
+                                                           second_context);
+  ASSERT_TRUE(first_jacobian.has_value());
+  ASSERT_TRUE(second_jacobian.has_value());
+  EXPECT_TRUE(first_jacobian->immutable);
+  EXPECT_TRUE(second_jacobian->immutable);
+  EXPECT_NE(first_jacobian->matrix().get(), second_jacobian->matrix().get());
 
   Vector first_action;
   first_action.reinit(dof_handler.locally_owned_dofs(), MPI_COMM_WORLD);
-  first_jacobian.vmult(first_action, first_state);
+  first_jacobian->view.vmult(first_action, first_state);
   Vector second_action;
   second_action.reinit(dof_handler.locally_owned_dofs(), MPI_COMM_WORLD);
-  second_jacobian.vmult(second_action, first_state);
+  second_jacobian->view.vmult(second_action, first_state);
   second_action.add(-0.5, first_action);
   EXPECT_LT(second_action.l2_norm(), 1.e-12);
 
