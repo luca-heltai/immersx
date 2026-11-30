@@ -1,8 +1,12 @@
-"""Compare independent 2D solver outputs against the manuscript tables."""
+"""Compare two- and three-dimensional solver outputs against the manuscript tables."""
 import argparse
 import math
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
+
+from collect import collect
+from prepare import COUNTS, REPLICATES, random_points
 
 REF = Path(__file__).resolve().parent / "reference"
 NORMALS = ("boundaryStressX_0", "boundaryStressX_1", "boundaryStressY_2", "boundaryStressY_3")
@@ -19,7 +23,7 @@ def close(label, actual, expected, relative=2e-5, absolute=1e-7):
         raise ValueError(f"{label}: got {actual}, expected {expected}")
 
 
-def verify(runs):
+def verify(runs, cubes):
     for strategy in ("global", "fixed_number"):
         case = runs / ("disk-" + strategy)
         raw = (case / "solve.log").read_text().split("u_H1_norm")[-1]
@@ -58,24 +62,39 @@ def verify(runs):
         check_faces(f"{layout}-{int(ref['inclusions'])}", ref)
     for ref in table(REF / "test4_2_core_static.txt") + table(REF / "expanded_133.txt"):
         check_faces(f"core-{int(ref['inclusions'])}-{ref['di']}", ref)
-    random = table(REF / "forces_random_all_01.txt")
-    counts = {int(r["inclusions"]) for r in random}
-    if len(counts) != 15:
-        raise ValueError("Expected 15 published random counts")
-    for count in sorted(counts):
-        samples = [r for r in random if r["inclusions"] == count]
-        if len(samples) != 20:
-            raise ValueError(f"Expected 20 realizations for {count}")
-        check_faces(f"random-example-{count}", samples[0])
-        if count == 40:
-            check_faces("random-figure-40_random_14_high", samples[5])
-            check_faces("random-figure-40_random_20_low", samples[12])
-    print("Verified 11 disk meshes, 21 modal solutions and the four signed normal")
-    print("reactions for 12 layouts, 20 core loads and 17 archived random samples.")
-    print("Random ensemble coverage: 17/300. The historical 3D solver inputs are missing.")
+    # Historical disk, modal and deterministic square observations above are
+    # independent checks. Compare every newly published case with its keyed row.
+    for count in COUNTS:
+        for replicate in range(1, REPLICATES + 1):
+            points = runs / f"random-{count}-{replicate:02d}" / "points.txt"
+            if points.read_text() != random_points(count, replicate):
+                raise ValueError(f"Seed and point file disagree for {points.parent.name}")
+    published = REF.parent / "results"
+    with TemporaryDirectory() as temp:
+        actual = Path(temp)
+        collect(runs, cubes, actual)
+        for result in sorted(actual.glob("*.txt")):
+            expected = table(published / result.name)
+            for i, (row, ref) in enumerate(zip(table(result), expected, strict=True)):
+                if row.keys() != ref.keys():
+                    raise ValueError(f"Unexpected columns in {result.name}")
+                for key, value in row.items():
+                    label = f"{result.name} row {i+1} {key}"
+                    if key in {"seed", "replicate", "inclusions", "random", "dofs", "cells",
+                               "ri", "modes", "di", "ci"}:
+                        if value != ref[key]:
+                            raise ValueError(label)
+                    else:
+                        close(label, value, ref[key], absolute=1e-6)
+        compression, expansion, combined = table(actual / "cube.txt")
+        close("independent cube load superposition", combined["Tx0"],
+              compression["Tx0"] + expansion["Tx0"], relative=1e-4)
+    print("Verified 355 square/disk solves, including 300 random specimens, and three cube loads.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runs", type=Path)
-    verify(parser.parse_args().runs)
+    parser.add_argument("cubes", type=Path)
+    args = parser.parse_args()
+    verify(args.runs, args.cubes)

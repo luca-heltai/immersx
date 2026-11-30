@@ -103,4 +103,4 @@ problem.
 
 ## Vascular tissue experiments
 
-The [Belponer, Caiazzo and Heltai reproduction guide](https://github.com/luca-heltai/immersx/tree/master/tutorials/elasticity/belponer_caiazzo_heltai) gives the parameter files, build commands and reference tables for the vascular tissue paper. It covers disk convergence, angular modes, and reactions of regular, random and concentrated arrays. The guide records which historical simulations could be repeated.
+The [Belponer, Caiazzo and Heltai reproduction guide](https://github.com/luca-heltai/immersx/tree/master/tutorials/elasticity/belponer_caiazzo_heltai) gives the parameter files, build commands and reference tables for the vascular tissue paper. It covers disk convergence, angular modes, and reactions of regular, random and concentrated arrays. The guide maps the new solver outputs to the manuscript figures and tables.
