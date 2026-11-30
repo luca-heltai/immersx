@@ -1,0 +1,11 @@
+--- a/source/elasticity.cc
++++ b/source/elasticity.cc
+@@ -1370,7 +1370,7 @@
+         {
+           par.convergence_table.output_table(pcout.get_stream());
+         }
+-      if (false)
++      if (spacedim == 2 && Utilities::MPI::n_mpi_processes(mpi_communicator) == 1)
+         output_lambda();
+     }
+   else // Time dependent simulation
