@@ -1,0 +1,5 @@
+inclusions di area perimeter0 perimeter1 perimeter2 perimeter3 meanInternalStressxx meanInternalStressxy meanInternalStressyx meanInternalStressyy avg_u_x avg_u_y boundaryStressX_0 boundaryStressY_0 uDotN_0 boundaryStressX_1 boundaryStressY_1 uDotN_1 boundaryStressX_2 boundaryStressY_2 uDotN_2 boundaryStressX_3 boundaryStressY_3 uDotN_3
+133 0.005 0 2 2 2 2 0 0 0 0 0 0 0.209164 1.72814e-08 0 -0.209164 -2.01164e-08 0 -3.1556e-09 0.209132 0 1.33749e-08 -0.209132 0
+133 0.01 0 2 2 2 2 0 0 0 0 0 0 0.418328 3.45629e-08 0 -0.418328 -4.02329e-08 0 -6.31121e-09 0.418264 0 2.67499e-08 -0.418264 0
+133 0.025 0 2 2 2 2 0 0 0 0 0 0 1.04582 8.64072e-08 0 -1.04582 -1.00582e-07 0 -1.5778e-08 1.04566 0 6.68747e-08 -1.04566 0
+133 0.05 0 2 2 2 2 0 0 0 0 0 0 2.09164 1.72814e-07 0 -2.09164 -2.01164e-07 0 -3.1556e-08 2.09132 0 1.33749e-07 -2.09132 0
