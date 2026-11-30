@@ -85,6 +85,19 @@ namespace ImmersX
                     std::declval<const Matrix &>()))>> : std::true_type
     {};
 
+    template <typename MumpsSolver, typename Matrix>
+    void
+    analyze_and_factorize_mumps(MumpsSolver  &solver,
+                                const Matrix &matrix,
+                                const bool    reuse_analysis)
+    {
+      static_assert(has_split_mumps_factorization<MumpsSolver, Matrix>::value,
+                    "MUMPS analysis reuse requires the split API.");
+      if (!reuse_analysis)
+        solver.analyze(matrix);
+      solver.factorize(matrix);
+    }
+
     /** Keep only finite candidates that strictly reduce the true residual. */
     template <typename VectorType>
     bool
@@ -1387,14 +1400,16 @@ namespace ImmersX
                     mumps_->get_icntl()[22] = memory_limit_mb;
                     if (scaling == MumpsScaling::iterative_row_column)
                       mumps_->get_icntl()[7] = 8;
-                    mumps_->analyze(matrix);
-                    mumps_analysis_settings_ =
-                      MumpsAnalysisSettings{workspace_relaxation,
-                                            memory_limit_mb,
-                                            scaling,
-                                            pattern_hash};
                   }
-                mumps_->factorize(matrix);
+                detail::analyze_and_factorize_mumps(*mumps_,
+                                                    matrix,
+                                                    reuse_analysis);
+                if (!reuse_analysis)
+                  mumps_analysis_settings_ =
+                    MumpsAnalysisSettings{workspace_relaxation,
+                                          memory_limit_mb,
+                                          scaling,
+                                          pattern_hash};
               }
             else
               {
