@@ -271,8 +271,6 @@
   },
   "harness_sha": "6dda253273790e96febe6b38c4632a3664dd48f4",
   "schema_version": 1,
-  "selected": [
-    "6dda253273790e96febe6b38c4632a3664dd48f4"
-  ],
+  "selected": [],
   "source_sha": "6dda253273790e96febe6b38c4632a3664dd48f4"
 }
