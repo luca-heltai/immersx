@@ -1,4 +1,4 @@
-# Reconstruction of the reported loading; run in the directory containing points.txt.
+# Three independent lateral loading cases use the same cube and 21-vessel geometry.
 subsection Immersed Problem
   set Dirichlet boundary ids = 0, 1, 2, 3
   set FE degree = 1

@@ -1,7 +1,8 @@
-"""Write self-contained run directories for the recoverable experiments."""
+"""Write self-contained run directories for the paper experiments."""
 import argparse
 from pathlib import Path
 import re
+from random import Random
 import shutil
 
 HERE = Path(__file__).resolve().parent
@@ -17,6 +18,24 @@ def parameters(template, changes):
     return source
 
 
+COUNTS = (4, 5, 9, 10, 15, 16, 20, 25, 30, 35, 36, 40, 45, 49, 50)
+REPLICATES = 20
+
+
+def random_seed(count, replicate):
+    return 20261130 * 10000 + 100 * count + replicate
+
+
+def random_points(count, replicate):
+    rng = Random(random_seed(count, replicate))
+    centers = []
+    while len(centers) < count:
+        x, y = (rng.uniform(-0.95, 0.95) for _ in range(2))
+        if all((x-a)**2 + (y-b)**2 >= 0.1**2 for a, b in centers):
+            centers.append((x, y))
+    return "".join(f"{x:.17g} {y:.17g} 0.05\n" for x, y in centers)
+
+
 def prepare(output, geometry_root, cube=False):
     def write(name, template, changes, geometry=None):
         directory = output / name
@@ -28,25 +47,11 @@ def prepare(output, geometry_root, cube=False):
         (directory / filename).write_text(parameters(template, changes))
 
     if cube:
-        planes = geometry_root / "input_data_3d"
-        original = (planes / "inclusions_points_21.txt").read_text().splitlines()
-        heights = [line.split()[2] for line in original[:50]]
-        centers = (HERE / "geometry/inclusion_points_133_expanded.txt").read_text().splitlines()
-        expanded = output / "inclusions_points_133_expanded_3d.txt"
-        with expanded.open("w") as stream:
-            for vessel, line in enumerate(centers):
-                x, y, r = line.split()
-                for z in heights:
-                    print(x, y, z, 0, 0, 1, r, vessel, file=stream)
-        for count in (21, 37, 61, 93, 133):
-            geometry = expanded if count == 133 else planes / f"inclusions_points_{count}.txt"
-            loads = [("clamped", 0, u) for u in (0.005, 0.01, 0.025, 0.05)]
-            loads += [("lateral", c, u) for c, u in [(0.05, 0), (0, 0.005), (0.05, 0.005)]]
-            for boundary, c, u in loads:
-                faces = "0,1,2,3,4,5" if boundary == "clamped" else "0,1,2,3"
-                write(f"{boundary}-{count}-{c}-{u}", "cube_3d", {
-                    "Dirichlet boundary ids": faces, "Function constants": f"c={c}",
-                    "Reference inclusion data": f"0,0,0,{u},0,0,0,{u},0"}, geometry)
+        geometry = geometry_root / "input_data_3d/inclusions_points_21.txt"
+        for c, u in [(0.05, 0), (0, 0.005), (0.05, 0.005)]:
+            write(f"lateral-21-{c}-{u}", "cube_3d", {
+                "Function constants": f"c={c}",
+                "Reference inclusion data": f"0,0,0,{u},0,0,0,{u},0"}, geometry)
         return
 
     for strategy, cycles in [("global", 5), ("fixed_number", 6)]:
@@ -66,12 +71,11 @@ def prepare(output, geometry_root, cube=False):
         for layout, suffix in [("regular", "_ordered"), ("one-per-cell", "")]:
             write(f"{layout}-{count}", "square", {},
                   samples / f"inclusion_points_{count}{suffix}.txt")
-    for path in sorted(samples.glob("inclusion_points_*_random.txt")):
-        count = path.stem.split("_")[2]
-        write(f"random-example-{count}", "square", {}, path)
-    for path in sorted((HERE / "geometry").glob("*random*.txt")):
-        write("random-figure-" + path.stem.removeprefix("inclusion_points_"),
-              "square", {}, path)
+    for count in COUNTS:
+        for replicate in range(1, REPLICATES + 1):
+            name = f"random-{count}-{replicate:02d}"
+            write(name, "square", {"Inclusions file": "points.txt"})
+            (output / name / "points.txt").write_text(random_points(count, replicate))
     for count in (21, 37, 61, 93, 133):
         points = (HERE / "geometry/inclusion_points_133_expanded.txt"
                   if count == 133 else samples / f"inclusion_points_{count}_compressed.txt")
@@ -85,7 +89,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path, help="new directory for the run inputs")
     parser.add_argument("--geometry-root", type=Path,
                         default=HERE.parents[2] / "data/elasticity")
-    parser.add_argument("--cube", action="store_true", help="prepare the separate 3D reconstruction")
+    parser.add_argument("--cube", action="store_true", help="prepare the three cube loads")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     prepare(args.output, args.geometry_root, args.cube)
