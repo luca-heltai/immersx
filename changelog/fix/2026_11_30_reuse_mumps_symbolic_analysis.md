@@ -1,0 +1,1 @@
+- Reuse MUMPS symbolic analysis across IDA Jacobians when the distributed sparse pattern and analysis settings are unchanged; reanalyze when either changes.
