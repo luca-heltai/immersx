@@ -67,7 +67,7 @@ The accepted dense graph has 4,804 HA/PV/HV terminal triplets and 30,011 physica
 | medium | 4.5 mm | 71,272 | 1.38616 L |
 | large | 1.8 mm | 1,052,000 | 1.38826 L |
 
-The hydraulic reference flow is `2e-9 m^3/s` (0.12 mL/min), with portal fraction 0.6957693362. These are demonstrative model values, not patient calibration. The arterial input is rescaled from the MOX tutorial signal to this target. Mechanical material properties and exterior Robin support are also modeling assumptions.
+The legacy small and medium parameter templates use a hydraulic reference flow of `2e-9 m^3/s` (0.12 mL/min), with portal fraction 0.6957693362. These are demonstrative model values, not patient calibration, and are not the inlet conditions for the full MOX/ADAVN v3 runs below. The legacy arterial input is rescaled from the MOX tutorial signal to this target. Mechanical material properties and exterior Robin support are also modeling assumptions.
 
 The effective lift scale is the local reference radius `sqrt(A0/pi)`, derived from the archived physical radii and taper and frozen in time. Although the parameter template contains `MetricFlowX vessel wall lift/Thickness = .001`, the application explicitly passes that local radius to `lift`; the configured 1 mm value does not define the effective lift thickness for this coupled case.
 
@@ -90,7 +90,7 @@ mpirun -np 16 /absolute/path/to/build/apps/metric_flow_x_elastodynamics \
   /absolute/path/to/build/data/liver_icar_case11/small.prm
 ```
 
-Choose a fresh output directory in the parameter file for each run. The supplied small and medium profiles use the deliberately permissive tolerances from the case11 campaign: IDA absolute tolerance `1e-1`, relative tolerance `1`, an initial absolute and relative tolerance factor of `1e8` ramped down by 7.4 s, and loose component tolerances for area, velocity, displacement and wall pressure. These settings let the solver return output for diagnosis; they do not give accurate trajectories. Small and medium runs completed with return code 0 in the campaign, but they reused the same network and are not physically validated.
+Choose a fresh output directory in the parameter file for each run. The supplied small and medium profiles are legacy demonstrations with deliberately permissive tolerances from the case11 campaign: IDA absolute tolerance `1e-1`, relative tolerance `1`, an initial absolute and relative tolerance factor of `1e8` ramped down by 7.4 s, and loose component tolerances for area, velocity, displacement and wall pressure. These settings let the solver return output for diagnosis; they do not give accurate trajectories. The earlier small and medium runs completed with return code 0, but they reused the same network and are not physically validated. The full-v3 configurations use different input and solver settings, described below.
 
 ## Saved microvascular resistance controls
 
@@ -127,7 +127,7 @@ are prescribed by this tutorial.
 | `tiny` | small, 4,804 cells | P1 / DG2 | MUMPS | Setup/debug profile only; not a validated 100k-DoF run |
 | `small` | small, 4,804 cells | P2 / DG2 | MUMPS | Completed in the campaign with very loose tolerances; not physically validated |
 | `small-blr-diagnostic` | small, 4,804 cells | P2 / DG2 | MUMPS-BLR-FGMRES | Historical 16-rank run from an isolated pre-merge source snapshot; reached 7.27 s over 0.07 s, not a full beat or current-path validation |
-| `medium` | medium, 71,272 cells | P2 / DG2 | Iterative | Uses replicated-flow inverse limit 2,048 and materialized Schur limit 512; no validated case11 transient |
+| `medium` | medium, 71,272 cells | P2 / DG2 | Iterative | Legacy template: replicated-flow inverse limit 2,048 and materialized Schur limit 512; no validated case11 transient |
 | `fine` | 1,052,000 cells | P2 / DG2 | Iterative | Network generation remains incomplete; not runnable as a matched case |
 
 The `small` profile uses direct MUMPS. The historical `small-blr-diagnostic` run used MUMPS with block low-rank compression and FGMRES, 16 MPI ranks, an FGMRES limit of 100 iterations and workspace relaxation 20,000. Its isolated source snapshot predates the merged coupled IDA support in [PR #416](https://github.com/luca-heltai/immersx/pull/416). Current `master` exposes `mumps-blr-fgmres` under `/MetricFlowSystem<1, 3>/IDA parameters/Linear solver/Type`. Leave `Block preconditioner` at `automatic`; this solver supplies its own full-system preconditioner. It requires deal.II configured with MUMPS and the Trilinos vector backend. The old short run does not validate the merged implementation or establish a solver choice for the medium case. The `medium` profile uses an iterative solver, limits the replicated flow inverse to 2,048 DoFs and materializes the Schur operator only up to 512 DoFs. All profiles preserve the large tolerance ramp from the campaign; do not interpret process completion as physical validation. The checked-in parameter templates reproduce the supplied small and medium settings. The BLR-FGMRES overlay is recorded in issue #393's run artifacts.
@@ -138,6 +138,122 @@ MetricFlowX defaults to `state`; in the generated-network reproducer in
 this setting to `flux` stopped the growing terminal circulation while keeping
 HLL unchanged. This result is specific to that reproducer and does not validate
 a complete case11 trajectory.
+
+## Full MOX/ADAVN v3 configuration
+
+The full-data comparison uses the paired MOX/ADAVN v3 input series rather than
+one representative beat: the normal series contains 801 samples over 10 beats
+from 0 to 8 s; the hypertensive series contains 1,165 samples over 16 beats
+from 0 to 11.636 s. The inlet combines ADAVN hepatic-artery terminals 900, 901,
+and 903–908; cystic terminal 902 is excluded. Across the supplied traces, the
+normal hepatic-artery flow has a mean/peak of 329.81/778.41 mL/min and the
+hypertensive flow has a mean/peak of 325.73/731.67 mL/min. Trapezoidal time
+means of the per-sample, flow-weighted hepatic-artery pressure-reference
+traces are 8.6967 and 11.7753 kPa (8.70 and 11.78 kPa rounded to two decimals),
+respectively. The measured IVC pressure series spans 624–630 Pa. Final-beat
+MOX pARSYS mean pressures are 86.23 mmHg for normal and
+104.85 mmHg for hypertension. The portal boundary is
+fixed at 1,066.57909932 Pa (8 mmHg) because no portal-pressure trace is
+available. These input summaries and the configuration rationale are recorded
+in the [iCard11 campaign setup](https://github.com/luca-heltai/immersx/issues/446#issuecomment-6967602659).
+
+Both cases reuse the pre-generated medium tissue mesh (71,272 tetrahedra) and
+the existing archived HA/PV/HV network. The grid and network topology are not
+regenerated or geometrically filtered for these runs. The normal case uses the
+pressure-budget-0.5 radius/resistance candidate. The hypertensive case retains
+that mesh and topology and applies an arterial triplet-arm resistance factor
+of `1.3983994344579869`, derived from ORG11; portal and venous factors remain
+1. This is a resistance sensitivity candidate, not a fitted patient model,
+and it does not change wall compliance.
+
+The configured flow boundaries use RCR outlets, a venous pressure trace from
+the measured IVC series, and the fixed portal pressure above. Blood density is
+1,060 kg/m³ and viscosity is 0.00371 Pa·s. The vessel wall uses the
+square-root tube law; the arterial, venous, and portal Young's moduli are
+400 kPa and their wall-thickness ratios are 0.1. Their archived reference
+pressures are 10,064.536060 Pa, 629.597396 Pa, and 1,066.579099 Pa in that
+order; the root resistance is 100,000. The P2 tissue solid uses density
+1,060 kg/m³, Lamé parameters `mu = 2,013.422819 Pa` and
+`lambda = 98,657.718121 Pa`, viscosity `eta = 4.2`, zero Rayleigh damping,
+and Robin coefficient 100,000. Initial displacement, initial velocity, and
+body force are zero. These values document the configured model. Flow,
+conservation, and solver-convergence results are reported with the runs.
+
+Both full-data jobs use 32 MPI ranks, P2 solid and DG2 flow elements,
+HLL-HDG flux, `Interior transmission = flux`, and second-order BDF time
+integration. Both use direct MUMPS, at most three direct corrections, a true
+relative residual target of `1e-8`, a per-rank MUMPS memory cap of 24,576 MiB,
+workspace relaxation 1,000, and a `Cj setup difference factor` of 0.25.
+Normal uses automatic MUMPS scaling (effective ICNTL(8)=7) and up to 64
+Krylov corrections in retry 3. Hypertension uses automatic MUMPS scaling
+(effective ICNTL(8)=7) and up to 32 Krylov corrections. Although both
+parameter files retain `Block preconditioner = automatic`, these direct-solver
+runs do not use an iterative block or BLR preconditioner. The steady KINSOL initialization
+allows at most five nonlinear iterations between Jacobian setups. These runs
+use direct MUMPS, not the experimental MUMPS-BLR-FGMRES path.
+
+The hypertensive campaign executable uses ImmersX
+[PR #531](https://github.com/luca-heltai/immersx/pull/531) at merge commit
+`d7ad10273a580d4f7ef6c10982586f15254b4594`. The normal retry uses ImmersX
+[PR #532](https://github.com/luca-heltai/immersx/pull/532), which adds MUMPS
+symbolic-analysis reuse when deal.II exposes separate `analyze()` and
+`factorize()` calls. The installed deal.II 9.8 has only combined
+`initialize()`, so this reuse is inactive in the current run. Both use
+MetricFlowX [PR #120](https://github.com/luca-heltai/metric-flow-x/pull/120)
+at `5f347e7335ec8e2bbf5fbfe72915b0c57c6d8487`.
+
+The coupled adapter retains assembled global matrices for fixed wall operators
+and their scaled forms/transposes across Jacobian snapshots. The exterior
+multiplier mass term follows the same fixed-geometry reuse contract. No local
+element matrices are cached. PR #428 added this fixed-operator reuse and
+avoided extra pressure-transpose materialization; candidate-state pressure
+derivatives still use current values. PR #530 marks each freshly assembled
+nonlinear global matrix immutable for its own retained Jacobian snapshot,
+avoiding a second full sparse copy while still rebuilding nonlinear values at
+the next candidate state. Time-dependent body force and prescribed-flow data
+are evaluated at the candidate time; state-dependent flow/wall Jacobian
+values are rebuilt at IDA setup points while global sparsity patterns are
+reused. Direct block materialization writes into its destination to avoid
+keeping a second large sparse sum alive. PR #531 keeps the best finite
+solution by true MUMPS residual and fixes the Jx-b sign used during refinement.
+
+Solver comparison and its current limitations are recorded in the
+[iCard11 campaign results](https://github.com/luca-heltai/immersx/issues/446#issuecomment-7254475865).
+
+The IDA error-control tolerances are absolute `1e-7` and relative `1e-4`; the
+initial absolute and relative factors are both 1,000, with algebraic variables
+protected during the ramp and the ramp also applied to solid fields. Normal
+holds the relaxed factors through 4.8 s and ramps to native tolerances by
+5.6 s over one 0.8 s cycle, leaving the final three 0.8 s cycles at native
+tolerances. Hypertension holds them through 9.090909 s and reaches
+native tolerances at 9.454545 s, leaving the final three 0.727273 s cycles at
+native tolerances. Flow output is written every 0.02 s for normal and every
+0.0181818 s for hypertension. The final single-cycle windows are 7.2–8.0 s
+and 10.909091–11.636 s, respectively.
+
+
+## Full v3 run results
+
+The hypertensive full-history run completed from 0 to 11.636 s with 32 MPI
+ranks and automatic MUMPS scaling. IDA accepted 4,316 steps, set up the
+Jacobian 313 times, and performed 10,944 linear solves. The final relative
+mass imbalance was `8.21e-5`. The largest reported MUMPS workspace was
+24,347 MiB per rank, below the configured 24,576 MiB limit; the run exited
+successfully without an out-of-memory failure. Wall-clock time was about
+21.6 hours.
+
+The normal full-history run is still in progress. At the 30 November 2026
+22:21 UTC checkpoint it had reached 2.26/8.00 s, with relative mass imbalance
+`2.06e-6`; the final result will be added after completion. Both runs write
+the complete coupling-field history needed by replay in addition to the VTK
+snapshots.
+
+Each run sets a distinct `MetricFlowX coupling/Flow history directory` under
+its output root. This directory stores the full coupling history used by the
+replay application; preserve it intact when replay is required. Replay history
+is separate from the VTK snapshots and from the optional IDA step-history CSV.
+The final-cycle analysis package can be smaller than the complete run output,
+but it is not a substitute for the full replay-history directory.
 
 The case11 exploratory campaign also produced runs that completed with return code 0 under fixed steps and very loose tolerances. That exit status only confirms that the executable finished. It does not establish physical validity. In particular, runs that disable geometric constraints or accept non-finite/negative physical states must not be presented as successful simulations.
 
