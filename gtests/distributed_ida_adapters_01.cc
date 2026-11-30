@@ -31,6 +31,27 @@ namespace
   using GlobalVector = ImmersXLA::MPI::BlockVector;
   using Adapter      = IDAAdapter<FieldVector, GlobalVector>;
 
+  struct CountingMumpsMatrix
+  {};
+
+  struct CountingMumpsSolver
+  {
+    void
+    analyze(const CountingMumpsMatrix &)
+    {
+      ++analysis_calls;
+    }
+
+    void
+    factorize(const CountingMumpsMatrix &)
+    {
+      ++factorization_calls;
+    }
+
+    unsigned int analysis_calls      = 0;
+    unsigned int factorization_calls = 0;
+  };
+
   template <typename AdapterType>
   auto
   add_identity_field(AdapterType       &adapter,
@@ -104,6 +125,16 @@ namespace
       "identity");
   }
 } // namespace
+
+TEST(DistributedIDA, SplitMumpsApiReusesSymbolicAnalysis)
+{
+  CountingMumpsMatrix matrix;
+  CountingMumpsSolver solver;
+  detail::analyze_and_factorize_mumps(solver, matrix, false);
+  detail::analyze_and_factorize_mumps(solver, matrix, true);
+  EXPECT_EQ(solver.analysis_calls, 1u);
+  EXPECT_EQ(solver.factorization_calls, 2u);
+}
 
 TEST(DistributedIDA, ApplicationConsistentInitialConditions) // NOLINT
 {
