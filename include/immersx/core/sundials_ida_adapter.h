@@ -71,6 +71,33 @@ namespace ImmersX
       std::vector<double> defect_history;
     };
 
+    template <typename MumpsSolver, typename Matrix, typename = void>
+    struct has_split_mumps_factorization : std::false_type
+    {};
+
+    template <typename MumpsSolver, typename Matrix>
+    struct has_split_mumps_factorization<
+      MumpsSolver,
+      Matrix,
+      std::void_t<decltype(std::declval<MumpsSolver &>().analyze(
+                    std::declval<const Matrix &>())),
+                  decltype(std::declval<MumpsSolver &>().factorize(
+                    std::declval<const Matrix &>()))>> : std::true_type
+    {};
+
+    template <typename MumpsSolver, typename Matrix>
+    void
+    analyze_and_factorize_mumps(MumpsSolver  &solver,
+                                const Matrix &matrix,
+                                const bool    reuse_analysis)
+    {
+      static_assert(has_split_mumps_factorization<MumpsSolver, Matrix>::value,
+                    "MUMPS analysis reuse requires the split API.");
+      if (!reuse_analysis)
+        solver.analyze(matrix);
+      solver.factorize(matrix);
+    }
+
     /** Keep only finite candidates that strictly reduce the true residual. */
     template <typename VectorType>
     bool
@@ -1223,6 +1250,27 @@ namespace ImmersX
     /** One sparse LU factorization through UMFPACK or MUMPS. */
     class DirectFactorization
     {
+#  ifdef DEAL_II_WITH_MUMPS
+      struct MumpsAnalysisSettings
+      {
+        std::optional<int> workspace_relaxation;
+        int                memory_limit_mb = 0;
+        MumpsScaling       scaling         = MumpsScaling::automatic;
+        std::size_t        pattern_hash    = 0;
+
+        bool
+        matches(const std::optional<int> &other_workspace_relaxation,
+                const int                 other_memory_limit_mb,
+                const MumpsScaling        other_scaling,
+                const std::size_t         other_pattern_hash) const
+        {
+          return workspace_relaxation == other_workspace_relaxation &&
+                 memory_limit_mb == other_memory_limit_mb &&
+                 scaling == other_scaling && pattern_hash == other_pattern_hash;
+        }
+      };
+#  endif
+
     public:
       bool
       initialized() const
@@ -1258,7 +1306,11 @@ namespace ImmersX
       {
         umfpack_.reset();
 #  ifdef DEAL_II_WITH_MUMPS
-        mumps_.reset();
+        if (solver != LinearSolver::mumps)
+          {
+            mumps_.reset();
+            mumps_analysis_settings_.reset();
+          }
 #  endif
         // A diagonal matrix, such as a lumped kinematic mass, is inverted
         // entrywise. MUMPS needs several seconds to analyze a matrix with
@@ -1266,6 +1318,10 @@ namespace ImmersX
         diagonal_ = is_invertible_diagonal(matrix, communicator);
         if (diagonal_)
           {
+#  ifdef DEAL_II_WITH_MUMPS
+            mumps_.reset();
+            mumps_analysis_settings_.reset();
+#  endif
             inverse_diagonal_.reinit(matrix.locally_owned_range_indices(),
                                      communicator);
             for (const auto row : matrix.locally_owned_range_indices())
@@ -1315,16 +1371,63 @@ namespace ImmersX
               dealii::Utilities::MPI::create_evenly_distributed_partitioning(
                 communicator, matrix.m()),
               communicator);
-            mumps_ = std::make_unique<dealii::SparseDirectMUMPS>(
-              dealii::SparseDirectMUMPS::AdditionalData(output_details ||
-                                                        !reported_memory_),
-              communicator);
-            if (workspace_relaxation)
-              mumps_->get_icntl()[13] = *workspace_relaxation;
-            mumps_->get_icntl()[22] = memory_limit_mb;
-            if (scaling == MumpsScaling::iterative_row_column)
-              mumps_->get_icntl()[7] = 8;
-            mumps_->initialize(matrix);
+            if constexpr (detail::has_split_mumps_factorization<
+                            dealii::SparseDirectMUMPS,
+                            MatrixType>::value)
+              {
+                const auto pattern_hash =
+                  mumps_sparsity_hash(matrix, communicator);
+                const bool local_reuse =
+                  mumps_ && mumps_analysis_settings_ &&
+                  mumps_analysis_settings_->matches(workspace_relaxation,
+                                                    memory_limit_mb,
+                                                    scaling,
+                                                    pattern_hash);
+                const bool reuse_analysis =
+                  dealii::Utilities::MPI::min(static_cast<int>(local_reuse),
+                                              communicator) == 1;
+
+                if (!reuse_analysis)
+                  {
+                    mumps_.reset();
+                    mumps_analysis_settings_.reset();
+                    mumps_ = std::make_unique<dealii::SparseDirectMUMPS>(
+                      dealii::SparseDirectMUMPS::AdditionalData(
+                        output_details || !reported_memory_),
+                      communicator);
+                    if (workspace_relaxation)
+                      mumps_->get_icntl()[13] = *workspace_relaxation;
+                    mumps_->get_icntl()[22] = memory_limit_mb;
+                    if (scaling == MumpsScaling::iterative_row_column)
+                      mumps_->get_icntl()[7] = 8;
+                  }
+                detail::analyze_and_factorize_mumps(*mumps_,
+                                                    matrix,
+                                                    reuse_analysis);
+                if (!reuse_analysis)
+                  mumps_analysis_settings_ =
+                    MumpsAnalysisSettings{workspace_relaxation,
+                                          memory_limit_mb,
+                                          scaling,
+                                          pattern_hash};
+              }
+            else
+              {
+                // Older deal.II versions expose only initialize(), which
+                // combines symbolic analysis and numerical factorization.
+                mumps_.reset();
+                mumps_analysis_settings_.reset();
+                mumps_ = std::make_unique<dealii::SparseDirectMUMPS>(
+                  dealii::SparseDirectMUMPS::AdditionalData(output_details ||
+                                                            !reported_memory_),
+                  communicator);
+                if (workspace_relaxation)
+                  mumps_->get_icntl()[13] = *workspace_relaxation;
+                mumps_->get_icntl()[22] = memory_limit_mb;
+                if (scaling == MumpsScaling::iterative_row_column)
+                  mumps_->get_icntl()[7] = 8;
+                mumps_->initialize(matrix);
+              }
             if (!output_details)
               {
                 // Keep the first analysis/factorization report without
@@ -1425,6 +1528,36 @@ namespace ImmersX
         return dealii::Utilities::MPI::min(diagonal ? 1 : 0, communicator) == 1;
       }
 
+#  ifdef DEAL_II_WITH_MUMPS
+      /** Hash the distributed sparse structure without retaining a copy.
+       * MUMPS independently validates the pattern before every reused
+       * factorization, so a hash collision cannot silently use stale analysis.
+       */
+      static std::size_t
+      mumps_sparsity_hash(const MatrixType &matrix, const MPI_Comm communicator)
+      {
+        std::size_t hash = 0x9e3779b9;
+        const auto  mix  = [&hash](const std::size_t value) {
+          hash ^= value + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+        };
+        mix(matrix.m());
+        mix(matrix.n());
+        mix(dealii::Utilities::MPI::n_mpi_processes(communicator));
+        mix(dealii::Utilities::MPI::this_mpi_process(communicator));
+        for (const auto row : matrix.locally_owned_range_indices())
+          {
+            mix(row);
+            const auto n_entries = matrix.row_length(row);
+            mix(n_entries);
+            for (auto entry = matrix.begin(row), end = matrix.end(row);
+                 entry != end;
+                 ++entry)
+              mix(entry->column());
+          }
+        return hash;
+      }
+#  endif
+
       bool                                         diagonal_        = false;
       bool                                         reported_memory_ = false;
       FieldVectorType                              inverse_diagonal_;
@@ -1432,6 +1565,7 @@ namespace ImmersX
 #  ifdef DEAL_II_WITH_MUMPS
       std::unique_ptr<dealii::SparseDirectMUMPS> mumps_;
       mutable FieldVectorType                    solution_;
+      std::optional<MumpsAnalysisSettings>       mumps_analysis_settings_;
 #  endif
       std::size_t n_entries_ = 0;
     };
