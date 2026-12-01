@@ -17,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -886,8 +887,8 @@ TEST(DistributedIDA, BOTH_SchurRetainsDisplacementVelocityPath)
       builder.term(lambda, "position").state(u, identity);
       const auto inverse = [](const auto &matrix, const auto &prototype) {
         return make_local_preconditioner<FieldVector,
-                                         ImmersXLA::MPI::SparseMatrix,
-                                         ImmersXLA::MPI::PreconditionJacobi>(
+                                                   ImmersXLA::MPI::SparseMatrix,
+                                                   ImmersXLA::MPI::PreconditionJacobi>(
           matrix, prototype);
       };
       builder.preconditioner(u, inverse);
@@ -978,8 +979,8 @@ TEST(DistributedIDA, BOTH_LinearizationRetainsEachMatrixAtItsEvaluationPoint)
       builder.term(lambda, "position").state(u, factory(1.));
       const auto inverse = [](const auto &matrix, const auto &prototype) {
         return make_local_preconditioner<FieldVector,
-                                         ImmersXLA::MPI::SparseMatrix,
-                                         ImmersXLA::MPI::PreconditionJacobi>(
+                                                   ImmersXLA::MPI::SparseMatrix,
+                                                   ImmersXLA::MPI::PreconditionJacobi>(
           matrix, prototype);
       };
       builder.preconditioner(u, inverse);
@@ -1495,6 +1496,9 @@ namespace
     adapter.set_linear_solver(Adapter::LinearSolver::mumps);
     adapter.set_mumps_memory_limit_mb(128);
     adapter.set_mumps_output_details(false);
+    if constexpr (ImmersX::detail::has_mumps_cntl<
+                    dealii::SparseDirectMUMPS>::value)
+      adapter.set_mumps_pivot_threshold(0.1);
     const auto fields =
       adapter
         .add([owned, mass](auto &builder) {
@@ -1578,6 +1582,37 @@ namespace
   }
 } // namespace
 
+TEST(DistributedIDA, MUMSPivotThresholdControl)
+{
+  struct SolverWithControls
+  {
+    double *
+    get_cntl()
+    {
+      return controls.data();
+    }
+
+    std::array<double, 4> controls{};
+  };
+
+  struct SolverWithoutControls
+  {};
+
+  SolverWithControls          solver;
+  const std::optional<double> threshold{0.1};
+  ImmersX::detail::set_mumps_pivot_threshold(solver, threshold);
+  EXPECT_DOUBLE_EQ(solver.controls[0], 0.1);
+  EXPECT_DOUBLE_EQ(solver.controls[1], 0.0);
+
+  SolverWithoutControls unsupported_solver;
+  EXPECT_NO_THROW(
+    ImmersX::detail::set_mumps_pivot_threshold(unsupported_solver,
+                                               std::optional<double>{}));
+  EXPECT_THROW(ImmersX::detail::set_mumps_pivot_threshold(unsupported_solver,
+                                                          threshold),
+               dealii::ExceptionBase);
+}
+
 TEST(DistributedIDA, MUMPSRejectsOutOfRangeMemoryLimit)
 {
   TimeIntervalParameters time_parameters;
@@ -1586,6 +1621,19 @@ TEST(DistributedIDA, MUMPSRejectsOutOfRangeMemoryLimit)
   EXPECT_NO_THROW(adapter.set_mumps_memory_limit_mb(0));
   EXPECT_THROW(adapter.set_mumps_memory_limit_mb(
                  std::numeric_limits<unsigned int>::max()),
+               dealii::ExceptionBase);
+}
+
+TEST(DistributedIDA, MUMPSRejectsOutOfRangePivotThreshold)
+{
+  TimeIntervalParameters time_parameters;
+  IDAParameters          ida_parameters;
+  Adapter adapter(time_parameters, ida_parameters, MPI_COMM_SELF);
+  EXPECT_NO_THROW(adapter.set_mumps_pivot_threshold(0.1));
+  EXPECT_THROW(adapter.set_mumps_pivot_threshold(-0.1), dealii::ExceptionBase);
+  EXPECT_THROW(adapter.set_mumps_pivot_threshold(1.1), dealii::ExceptionBase);
+  EXPECT_THROW(adapter.set_mumps_pivot_threshold(
+                 std::numeric_limits<double>::quiet_NaN()),
                dealii::ExceptionBase);
 }
 

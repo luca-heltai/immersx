@@ -220,6 +220,15 @@ The default `automatic` leaves MUMPS's scaling selection unchanged. This
 setting does not affect the BLR FGMRES path, which already enables scaling
 before truncating its frontal matrices.
 
+For exact `Linear solver/Type = mumps` factorizations,
+`Linear solver/MUMPS pivot threshold` overrides MUMPS `CNTL(1)`, the relative
+threshold for numerical pivoting. The default `-1` preserves MUMPS's native
+choice; values in `[0,1]` set an explicit threshold. A value of zero disables
+numerical pivoting and can fail on a zero pivot; larger values may improve
+stability at the cost of additional fill. This setting does not affect the BLR
+FGMRES path. Explicit values require a deal.II version exposing
+`SparseDirectMUMPS::get_cntl()`; otherwise the application reports an error.
+
 The wall relation is imposed weakly. With (A) the flow area, (A_0) its
 reference area, (u) the solid displacement, (n) the radial direction and
 (lambda) the pressure-jump multiplier, the lifted kinematic row represents
