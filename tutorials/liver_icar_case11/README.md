@@ -182,25 +182,31 @@ conservation, and solver-convergence results are reported with the runs.
 Both full-data jobs use 32 MPI ranks, P2 solid and DG2 flow elements,
 HLL-HDG flux, `Interior transmission = flux`, and second-order BDF time
 integration. Both use direct MUMPS, at most three direct corrections, a true
-relative residual target of `1e-8`, a per-rank MUMPS memory cap of 24,576 MiB,
-workspace relaxation 1,000, and a `Cj setup difference factor` of 0.25.
-Normal uses automatic MUMPS scaling (effective ICNTL(8)=7) and up to 64
-Krylov corrections in retry 3. Hypertension uses automatic MUMPS scaling
-(effective ICNTL(8)=7) and up to 32 Krylov corrections. Although both
-parameter files retain `Block preconditioner = automatic`, these direct-solver
-runs do not use an iterative block or BLR preconditioner. The steady KINSOL initialization
-allows at most five nonlinear iterations between Jacobian setups. These runs
-use direct MUMPS, not the experimental MUMPS-BLR-FGMRES path.
+relative residual target of `1e-8`, workspace relaxation 1,000, and a
+`Cj setup difference factor` of 0.25. The normal run has a per-rank MUMPS
+memory cap of 32,768 MiB; hypertension uses 24,576 MiB. Normal uses automatic
+MUMPS scaling (effective ICNTL(8)=7), pivot threshold `0.1`, and up to 64
+Krylov corrections. Hypertension uses automatic MUMPS scaling (effective
+ICNTL(8)=7), MUMPS's default pivot choice, and up to 32 Krylov corrections.
+Although both parameter files retain `Block preconditioner = automatic`, these
+direct-solver runs do not use an iterative block or BLR preconditioner. The
+steady KINSOL initialization allows at most five nonlinear iterations between
+Jacobian setups. These runs use direct MUMPS, not the experimental
+MUMPS-BLR-FGMRES path.
 
 The hypertensive campaign executable uses ImmersX
 [PR #531](https://github.com/luca-heltai/immersx/pull/531) at merge commit
-`d7ad10273a580d4f7ef6c10982586f15254b4594`. The normal retry uses ImmersX
-[PR #532](https://github.com/luca-heltai/immersx/pull/532), which adds MUMPS
-symbolic-analysis reuse when deal.II exposes separate `analyze()` and
-`factorize()` calls. The installed deal.II 9.8 has only combined
-`initialize()`, so this reuse is inactive in the current run. Both use
-MetricFlowX [PR #120](https://github.com/luca-heltai/metric-flow-x/pull/120)
-at `5f347e7335ec8e2bbf5fbfe72915b0c57c6d8487`.
+`d7ad10273a580d4f7ef6c10982586f15254b4594`. The normal campaign candidate uses
+ImmersX [PR #537](https://github.com/luca-heltai/immersx/pull/537), built from
+`3434796d5fb79e8d9b603dea1e16032fcbddc968` on master
+`4a16aecdd2b14e4c75fa9835cdd35df99d2f5891`. It includes PR #532's MUMPS
+symbolic-analysis reuse and adds the exact-MUMPS pivot-threshold control. The
+run links to deal.II 9.9.0-pre at `5d7a2dad39`, which exposes separate
+`analyze()` and `factorize()` calls, so symbolic analysis is reused; the
+normal threshold is `0.1`. The PR head's later formatter commit changes
+indentation only. Both runs use MetricFlowX
+[PR #120](https://github.com/luca-heltai/metric-flow-x/pull/120) at
+`5f347e7335ec8e2bbf5fbfe72915b0c57c6d8487`.
 
 The coupled adapter retains assembled global matrices for fixed wall operators
 and their scaled forms/transposes across Jacobian snapshots. The exterior
