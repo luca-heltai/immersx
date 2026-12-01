@@ -1,3 +1,3 @@
-PR: pending
+PR: #535
 
 - Fix compiling the MetricFlowX elastostatic replay application when OpenCascade's `Handle(Class)` macro is enabled.
