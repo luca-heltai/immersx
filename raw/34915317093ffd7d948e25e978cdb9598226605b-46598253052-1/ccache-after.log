@@ -1,0 +1,9 @@
+Cacheable calls:   225 / 225 (100.0%)
+  Hits:            149 / 225 (66.22%)
+    Direct:        149 / 149 (100.0%)
+    Preprocessed:    0 / 149 ( 0.00%)
+  Misses:           76 / 225 (33.78%)
+Local storage:
+  Cache size (GB): 0.0 / 1.0 ( 3.51%)
+  Hits:            149 / 225 (66.22%)
+  Misses:           76 / 225 (33.78%)
