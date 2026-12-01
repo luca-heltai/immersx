@@ -280,8 +280,6 @@
   },
   "harness_sha": "4a16aecdd2b14e4c75fa9835cdd35df99d2f5891",
   "schema_version": 1,
-  "selected": [
-    "4a16aecdd2b14e4c75fa9835cdd35df99d2f5891"
-  ],
+  "selected": [],
   "source_sha": "4a16aecdd2b14e4c75fa9835cdd35df99d2f5891"
 }
