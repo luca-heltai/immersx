@@ -1643,10 +1643,16 @@ namespace ImmersX
             mix(row);
             const auto n_entries = matrix.row_length(row);
             mix(n_entries);
-            for (auto entry = matrix.begin(row), end = matrix.end(row);
-                 entry != end;
-                 ++entry)
-              mix(entry->column());
+            if (n_entries != 0)
+              {
+                auto entry = matrix.begin(row);
+                for (dealii::types::global_dof_index i = 0; i < n_entries; ++i)
+                  {
+                    mix(entry->column());
+                    if (i + 1 < n_entries)
+                      ++entry;
+                  }
+              }
           }
         return hash;
       }
