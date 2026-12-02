@@ -200,8 +200,7 @@ MUMPS pivot control from [PR #537](https://github.com/luca-heltai/immersx/pull/5
 and assembled-global-matrix reuse from [PR #538](https://github.com/luca-heltai/immersx/pull/538).
 The installed source tree was `67c9d7c34bb7295f1e0f4b87129834d012564d60`,
 with the same tree as that master commit. Both use MetricFlowX main at
-`5f347e7335ec8e2bbf5fbfe72915b0c57c6d8487` and deal.II 9.9.0-pre at
-`5d7a2dad39`.
+`5f347e7335ec8e2bbf5fbfe72915b0c57c6d8487` and deal.II 9.9.0-pre.
 
 The coupled adapter retains assembled global matrices for fixed wall operators
 and their scaled forms/transposes across Jacobian snapshots. The exterior
