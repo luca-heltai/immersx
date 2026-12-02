@@ -1007,7 +1007,7 @@ namespace ImmersX
         std::vector<dealii::Point<spacedim>> positions;
         std::vector<std::vector<double>>     properties;
         const auto                          *background_tria = dynamic_cast<
-          const dealii::parallel::TriangulationBase<dim, spacedim> *>(
+                                   const dealii::parallel::TriangulationBase<dim, spacedim> *>(
           &source.dof_handler().get_triangulation());
         if constexpr (is_physical_quadrature_support<Support>::value)
           {
@@ -2700,7 +2700,7 @@ namespace ImmersX
         std::vector<dealii::Point<spacedim>> positions;
         std::vector<std::vector<double>>     properties;
         const auto                          *background_tria = dynamic_cast<
-          const dealii::parallel::TriangulationBase<dim, spacedim> *>(
+                                   const dealii::parallel::TriangulationBase<dim, spacedim> *>(
           &source.dof_handler().get_triangulation());
         bool replicated_support = false;
         if constexpr (is_physical_quadrature_support<Support>::value)
@@ -3891,7 +3891,11 @@ namespace ImmersX
           copy_matrix(destination, *matrix);
         };
         // Later assemblies create a different matrix for a new context.
-        result.immutable = true;
+        result.immutable       = true;
+        result.observed_matrix = matrix.get();
+        result.observes_matrix = true;
+        result.direct_matrix   = true;
+        result.direct_matrix_terms.push_back({result.observed_matrix, 1.});
         return result;
       }
 
@@ -4262,7 +4266,11 @@ namespace ImmersX
           copy_matrix(destination, *matrix);
         };
         // Later assemblies create a different matrix for a new context.
-        result.immutable = true;
+        result.immutable       = true;
+        result.observed_matrix = matrix.get();
+        result.observes_matrix = true;
+        result.direct_matrix   = true;
+        result.direct_matrix_terms.push_back({result.observed_matrix, 1.});
         return result;
       }
 
@@ -4691,7 +4699,7 @@ namespace ImmersX
                     "triangulation."));
       const auto &target_mapping = target.mapping();
       auto        distribution   = std::make_shared<
-        DistributedLiftedQuadrature<TargetField::spacedimension()>>(
+                 DistributedLiftedQuadrature<TargetField::spacedimension()>>(
         load.geometry().particle_coupling_parameters());
       distribution->initialize(*distributed_target,
                                target_mapping,

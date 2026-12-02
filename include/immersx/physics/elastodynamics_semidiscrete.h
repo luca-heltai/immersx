@@ -82,9 +82,9 @@ namespace ImmersX
     using MatrixOperator     = typename Builder::Model::MatrixOperator;
     using MatrixFactory      = typename Builder::Model::MatrixOperatorFactory;
     const auto freeze_matrix = [](const MatrixOperator &source) {
-      auto result      = ImmersX::matrix_operator<VectorType>(source.matrix());
-      result.immutable = true;
-      return result;
+      const std::shared_ptr<const typename MatrixOperator::Matrix> owner =
+        source.matrix();
+      return ImmersX::matrix_operator<VectorType>(owner);
     };
 
     // Constraint membership is fixed within a spatial setup; time-dependent
