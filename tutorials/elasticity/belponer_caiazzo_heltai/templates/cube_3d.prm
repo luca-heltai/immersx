@@ -1,0 +1,42 @@
+# Three independent lateral loading cases use the same cube and 21-vessel geometry.
+subsection Immersed Problem
+  set Dirichlet boundary ids = 0, 1, 2, 3
+  set FE degree = 1
+  set Initial refinement = 0
+  set Output directory = .
+  subsection Grid generation
+    set Domain type = generate
+    set Grid generator = subdivided_hyper_rectangle
+    set Grid generator arguments = 32,32,64 : -1,-1,-1 : 1,1,1 : true
+  end
+  subsection Dirichlet boundary conditions
+    set Function constants = c=0.05
+    set Function expression = -sqrt(2)*c*x; -sqrt(2)*c*y; 0
+  end
+  subsection Physical constants
+    set Lame lambda = 1
+    set Lame mu = 1
+  end
+  subsection Immersed inclusions
+    set Inclusions file = points.txt
+    set Inclusions refinement = 50
+    set Number of fourier coefficients = 3
+    set Selection of Fourier coefficients = 3,7
+    set Reference inclusion data = 0,0,0,0.005,0,0,0,0.005,0
+  end
+  subsection Refinement and remeshing
+    set Number of refinement cycles = 1
+  end
+  subsection Solver
+    subsection Inner control
+      set Max steps = 10000
+      set Reduction = 1.e-6
+      set Tolerance = 1.e-10
+    end
+    subsection Outer control
+      set Max steps = 10000
+      set Reduction = 1.e-6
+      set Tolerance = 1.e-10
+    end
+  end
+end
