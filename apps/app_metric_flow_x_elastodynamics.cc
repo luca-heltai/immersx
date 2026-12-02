@@ -379,6 +379,7 @@ namespace
     bool         parse_only                 = false;
     int          mumps_workspace_relaxation = -1;
     std::string  mumps_scaling              = "automatic";
+    double       mumps_pivot_threshold      = -1.0;
     unsigned int mumps_memory_limit_mb      = 0;
     bool         mumps_output_details       = false;
     double       displacement_tolerance = 0., velocity_tolerance = 0.,
@@ -415,6 +416,12 @@ namespace
       "Scaling for exact MUMPS factorizations; automatic retains MUMPS's choice, iterative-8 selects the more rigorous (and more expensive) iterative row/column scaling, ICNTL(8)=8.",
       ParameterAcceptor::prm,
       Patterns::Selection("automatic|iterative-8"));
+    coupled_solver.add_parameter(
+      "MUMPS pivot threshold",
+      mumps_pivot_threshold,
+      "For exact MUMPS solves, override CNTL(1), the relative numerical-pivot threshold in [0,1]; -1 retains the MUMPS default.",
+      ParameterAcceptor::prm,
+      Patterns::Double(-1.0, 1.0));
     coupling.add_parameter(
       "MUMPS memory limit MB per rank",
       mumps_memory_limit_mb,
@@ -839,6 +846,18 @@ namespace
     adapter.set_stop_at_output_times(stop_at_output_times);
     adapter.set_mumps_memory_limit_mb(mumps_memory_limit_mb);
     adapter.set_mumps_output_details(mumps_output_details);
+    AssertThrow(mumps_pivot_threshold == -1.0 || mumps_pivot_threshold >= 0.0,
+                dealii::ExcMessage(
+                  "MUMPS pivot threshold must be -1 (native default) or "
+                  "in [0,1]."));
+    if (mumps_pivot_threshold >= 0.0)
+      {
+        AssertThrow(linear_solver == "mumps",
+                    dealii::ExcMessage(
+                      "MUMPS pivot threshold applies only to exact "
+                      "Linear solver/Type = mumps."));
+        adapter.set_mumps_pivot_threshold(mumps_pivot_threshold);
+      }
     if (mumps_scaling == "iterative-8")
       adapter.set_mumps_scaling(Adapter::MumpsScaling::iterative_row_column);
     if (mumps_workspace_relaxation >= 0)
