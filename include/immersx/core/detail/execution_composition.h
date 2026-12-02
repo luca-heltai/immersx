@@ -3132,6 +3132,27 @@ namespace ImmersX::detail
                   dealii::ExcMessage(
                     "A derivative operator is not completely matrix-based."));
 
+      // Flatten immutable source matrices from composed state and derivative
+      // operators before assembling the block. This avoids materializing a
+      // full sparse matrix for each term and then copying their sum.
+      if constexpr (detail::has_distributed_partitions<MatrixType>::value)
+        if (destination != nullptr && materialized_into != nullptr &&
+            state_matrix.has_value() && derivative_matrix.has_value() &&
+            state_matrix->immutable && derivative_matrix->immutable)
+          {
+            std::vector<typename Model::MatrixOperator> direct_operators{
+              *state_matrix, alpha * *derivative_matrix};
+            const auto direct_terms =
+              detail::collect_direct_matrix_terms(direct_operators);
+            if (!direct_terms.empty())
+              {
+                detail::sum_direct_matrix_terms_into(*destination,
+                                                     direct_terms);
+                *materialized_into = true;
+                return {};
+              }
+          }
+
       // When both terms expose immutable distributed matrices, assemble their
       // weighted sum directly into the destination block. Materializing a
       // temporary sum here and then copying it into the block would keep two
@@ -3223,7 +3244,7 @@ namespace ImmersX::detail
             }
           return matrix.matrix();
         }
-      return detail::sum_matrices(matrices);
+      return detail::sum_materialized_matrices(matrices);
     }
 
     BlockMatrixType
