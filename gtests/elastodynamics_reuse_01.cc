@@ -479,7 +479,17 @@ TEST(Elastodynamics, BOTH_RetainedMatrixOwnersSurviveRobinUpdates)
   const auto stiffness0 =
     retained0.state_matrix_operator(v, u, context0).value();
   stiffness0.view.vmult(product, direction);
-  const double initial_energy = direction * product;
+  const double initial_energy      = direction * product;
+  const auto   same_direct_sources = [](const auto &left, const auto &right) {
+    if (left.direct_matrix_terms.empty() ||
+        left.direct_matrix_terms.size() != right.direct_matrix_terms.size())
+      return false;
+    for (std::size_t i = 0; i < left.direct_matrix_terms.size(); ++i)
+      if (left.direct_matrix_terms[i].source.get() !=
+          right.direct_matrix_terms[i].source.get())
+        return false;
+    return true;
+  };
 
   // Materializing the identity mask must not overwrite the diagonal mass owner.
   identity0.matrix();
@@ -509,17 +519,17 @@ TEST(Elastodynamics, BOTH_RetainedMatrixOwnersSurviveRobinUpdates)
       EXPECT_TRUE(mass.immutable && diagonal.immutable && damping.immutable &&
                   stiffness.immutable && negative_diagonal.immutable &&
                   identity.immutable);
-      EXPECT_EQ(mass.matrix().get(), mass0.matrix().get());
-      EXPECT_EQ(diagonal.matrix().get(), diagonal0.matrix().get());
-      EXPECT_EQ(negative_diagonal.matrix().get(),
-                negative_diagonal0.matrix().get());
-      EXPECT_EQ(identity.matrix().get(), identity0.matrix().get());
-      EXPECT_EQ(damping.matrix().get(), damping0.matrix().get());
-      EXPECT_EQ(stiffness.matrix().get(),
-                model.state_matrix_operator(v, u, context)->matrix().get());
+      EXPECT_TRUE(same_direct_sources(mass, mass0));
+      EXPECT_TRUE(same_direct_sources(diagonal, diagonal0));
+      EXPECT_TRUE(same_direct_sources(negative_diagonal, negative_diagonal0));
+      EXPECT_TRUE(same_direct_sources(identity, identity0));
+      EXPECT_TRUE(same_direct_sources(damping, damping0));
+      const auto current_stiffness = model.state_matrix_operator(v, u, context);
+      ASSERT_TRUE(current_stiffness.has_value());
+      EXPECT_TRUE(same_direct_sources(stiffness, *current_stiffness));
       if (time == 0.5)
         {
-          EXPECT_NE(stiffness.matrix().get(), stiffness0.matrix().get());
+          EXPECT_FALSE(same_direct_sources(stiffness, stiffness0));
         }
       stiffness.view.vmult(product, direction);
       // Constant x displacement has unit squared boundary norm on x=1.

@@ -3891,7 +3891,11 @@ namespace ImmersX
           copy_matrix(destination, *matrix);
         };
         // Later assemblies create a different matrix for a new context.
-        result.immutable = true;
+        result.immutable       = true;
+        result.observed_matrix = matrix.get();
+        result.observes_matrix = true;
+        result.direct_matrix   = true;
+        result.direct_matrix_terms.push_back({result.observed_matrix, 1.});
         return result;
       }
 
@@ -4262,7 +4266,11 @@ namespace ImmersX
           copy_matrix(destination, *matrix);
         };
         // Later assemblies create a different matrix for a new context.
-        result.immutable = true;
+        result.immutable       = true;
+        result.observed_matrix = matrix.get();
+        result.observes_matrix = true;
+        result.direct_matrix   = true;
+        result.direct_matrix_terms.push_back({result.observed_matrix, 1.});
         return result;
       }
 

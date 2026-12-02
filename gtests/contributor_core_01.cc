@@ -175,6 +175,91 @@ TEST(ContributorCore, BOTH_RetainedObservedMatricesKeepTheirSnapshot)
   EXPECT_DOUBLE_EQ(second_matrix->matrix()->el(1, 1), 13.);
 }
 
+TEST(ContributorCore, BOTH_RetainedImmutableOwnersKeepSnapshotWithoutCloning)
+{
+  using Vector = dealii::Vector<double>;
+  using Matrix = dealii::SparseMatrix<double>;
+  using Model  = ImmersX::SemiDiscreteModel<Vector, Matrix>;
+
+  ImmersX::StateLayout     layout;
+  ImmersX::FieldDescriptor descriptor;
+  descriptor.name  = "immutable-owner";
+  const auto field = layout.add_field(descriptor);
+  Model      model;
+  ImmersX::SemidiscreteBuilder<Vector, Matrix> builder(layout, model);
+  dealii::SparsityPattern                      sparsity(2, 2);
+  sparsity.add(0, 0);
+  sparsity.add(1, 1);
+  sparsity.compress();
+  const auto make_owner = [&sparsity](const double first, const double second) {
+    auto matrix = std::make_shared<Matrix>();
+    matrix->reinit(sparsity);
+    matrix->set(0, 0, first);
+    matrix->set(1, 1, second);
+    return std::shared_ptr<const Matrix>(std::move(matrix));
+  };
+  auto                               state_owner      = make_owner(2., 3.);
+  auto                               derivative_owner = make_owner(5., 7.);
+  const Model::MatrixOperatorFactory state_factory =
+    [&state_owner](const ImmersX::EvaluationContext<Vector> &) {
+      return ImmersX::matrix_operator<Vector>(state_owner);
+    };
+  const Model::MatrixOperatorFactory derivative_factory =
+    [&derivative_owner](const ImmersX::EvaluationContext<Vector> &) {
+      return ImmersX::matrix_operator<Vector>(derivative_owner);
+    };
+  builder.term(field, "immutable-state").state(field, state_factory);
+  builder.term(field, "immutable-derivative")
+    .derivative(field, derivative_factory);
+
+  Vector                     state(2);
+  ImmersX::StateView<Vector> state_view(layout, 0.);
+  state_view.bind(field, state);
+  const ImmersX::EvaluationContext<Vector> context(0., state_view);
+
+  const auto first       = model.retained_linearization(context);
+  const auto first_state = first.state_matrix_operator(field, field, context);
+  const auto first_derivative =
+    first.derivative_matrix_operator(field, field, context);
+  ASSERT_TRUE(first_state.has_value());
+  ASSERT_TRUE(first_derivative.has_value());
+  ASSERT_TRUE(first_state->immutable);
+  ASSERT_TRUE(first_derivative->immutable);
+  const Matrix *const original_state_source      = state_owner.get();
+  const Matrix *const original_derivative_source = derivative_owner.get();
+  EXPECT_EQ(first_state->source_matrix(), original_state_source);
+  EXPECT_EQ(first_derivative->source_matrix(), original_derivative_source);
+
+  state_owner             = make_owner(11., 13.);
+  derivative_owner        = make_owner(17., 19.);
+  const auto second       = model.retained_linearization(context);
+  const auto second_state = second.state_matrix_operator(field, field, context);
+  const auto second_derivative =
+    second.derivative_matrix_operator(field, field, context);
+  ASSERT_TRUE(second_state.has_value());
+  ASSERT_TRUE(second_derivative.has_value());
+  EXPECT_EQ(second_state->source_matrix(), state_owner.get());
+  EXPECT_EQ(second_derivative->source_matrix(), derivative_owner.get());
+
+  state_owner.reset();
+  derivative_owner.reset();
+  Vector source(2), action(2);
+  source[0] = 1.;
+  source[1] = 1.;
+  first_state->view.vmult(action, source);
+  EXPECT_DOUBLE_EQ(action[0], 2.);
+  EXPECT_DOUBLE_EQ(action[1], 3.);
+  first_derivative->view.vmult(action, source);
+  EXPECT_DOUBLE_EQ(action[0], 5.);
+  EXPECT_DOUBLE_EQ(action[1], 7.);
+  second_state->view.vmult(action, source);
+  EXPECT_DOUBLE_EQ(action[0], 11.);
+  EXPECT_DOUBLE_EQ(action[1], 13.);
+  second_derivative->view.vmult(action, source);
+  EXPECT_DOUBLE_EQ(action[0], 17.);
+  EXPECT_DOUBLE_EQ(action[1], 19.);
+}
+
 #ifndef NDEBUG
 TEST(ContributorCore, MatrixOperatorDetectsDestroyedSource)
 {
@@ -357,6 +442,59 @@ TEST(ContributorCore, MatrixOperatorPreservesCompositions)
   materialized->matrix()->vmult(materialized_action, state);
   EXPECT_DOUBLE_EQ(materialized_action[0], action[0]);
   EXPECT_DOUBLE_EQ(materialized_action[1], action[1]);
+}
+
+TEST(ContributorCore, ImmutableMatrixSumFlattensDirectSources)
+{
+  using Vector = dealii::Vector<double>;
+  using Matrix = dealii::SparseMatrix<double>;
+  using Model  = ImmersX::SemiDiscreteModel<Vector, Matrix>;
+
+  ImmersX::StateLayout     layout;
+  ImmersX::FieldDescriptor descriptor;
+  descriptor.name  = "value";
+  const auto value = layout.add_field(descriptor);
+  Model      model;
+  ImmersX::SemidiscreteBuilder<Vector, Matrix> builder(layout, model);
+
+  dealii::SparsityPattern diagonal(2, 2), off_diagonal(2, 2);
+  diagonal.add(0, 0);
+  diagonal.add(1, 1);
+  off_diagonal.add(0, 1);
+  off_diagonal.add(1, 0);
+  diagonal.compress();
+  off_diagonal.compress();
+  auto first_matrix  = std::make_shared<Matrix>(diagonal);
+  auto second_matrix = std::make_shared<Matrix>(off_diagonal);
+  first_matrix->set(0, 0, 2.);
+  first_matrix->set(1, 1, 3.);
+  second_matrix->set(0, 1, 5.);
+  second_matrix->set(1, 0, -7.);
+
+  const std::shared_ptr<const Matrix> first_owner  = first_matrix;
+  const std::shared_ptr<const Matrix> second_owner = second_matrix;
+  const auto first  = ImmersX::matrix_operator<Vector>(first_owner);
+  const auto second = -2. * ImmersX::matrix_operator<Vector>(second_owner);
+  builder.term(value, "diagonal").state(value, first);
+  builder.term(value, "off-diagonal").state(value, second);
+
+  Vector                     state(2);
+  ImmersX::StateView<Vector> state_view(layout, 0.);
+  state_view.bind(value, state);
+  const ImmersX::EvaluationContext<Vector> context(0., state_view);
+  const auto sum = model.state_matrix_operator(value, value, context);
+  ASSERT_TRUE(sum.has_value());
+  EXPECT_TRUE(sum->immutable);
+  ASSERT_EQ(sum->direct_matrix_terms.size(), 2u);
+
+  const auto matrix = sum->matrix();
+  EXPECT_EQ(sum->matrix(), matrix);
+  EXPECT_DOUBLE_EQ(matrix->el(0, 0), 2.);
+  EXPECT_DOUBLE_EQ(matrix->el(0, 1), -10.);
+  EXPECT_DOUBLE_EQ(matrix->el(1, 0), 14.);
+  EXPECT_DOUBLE_EQ(matrix->el(1, 1), 3.);
+  EXPECT_DOUBLE_EQ(first_matrix->el(0, 0), 2.);
+  EXPECT_DOUBLE_EQ(second_matrix->el(1, 0), -7.);
 }
 
 TEST(ContributorCore, OperatorSumsRetainEachContributionOnce)
@@ -809,6 +947,55 @@ TEST(ContributorCore, BOTH_DistributedSumReplaysOperandsForGraphAndValues)
   for (const auto i : rows)
     EXPECT_DOUBLE_EQ(result[i],
                      (2. + i) * (i + 1.) - .5 * ((i + 1) % size + 1.));
+}
+
+TEST(ContributorCore, BOTH_DistributedDirectMatrixSumFlattensSources)
+{
+  using Matrix     = ImmersX::ImmersXLA::MPI::SparseMatrix;
+  using Vector     = ImmersX::ImmersXLA::MPI::Vector;
+  const auto rank  = dealii::Utilities::MPI::this_mpi_process(MPI_COMM_WORLD);
+  const auto ranks = dealii::Utilities::MPI::n_mpi_processes(MPI_COMM_WORLD);
+  const unsigned int size = 2048 * ranks;
+  dealii::IndexSet   rows(size);
+  rows.add_range(2048 * rank, 2048 * (rank + 1));
+  rows.compress();
+  dealii::DynamicSparsityPattern diagonal(size, size, rows),
+    shifted(size, size, rows);
+  for (const auto row : rows)
+    {
+      diagonal.add(row, row);
+      shifted.add(row, (row + 1) % size);
+    }
+
+  auto first_matrix  = std::make_shared<Matrix>();
+  auto second_matrix = std::make_shared<Matrix>();
+  first_matrix->reinit(rows, rows, diagonal, MPI_COMM_WORLD);
+  second_matrix->reinit(rows, rows, shifted, MPI_COMM_WORLD);
+  for (const auto row : rows)
+    {
+      first_matrix->set(row, row, 2.);
+      second_matrix->set(row, (row + 1) % size, -.5);
+    }
+  first_matrix->compress(dealii::VectorOperation::insert);
+  second_matrix->compress(dealii::VectorOperation::insert);
+
+  const std::shared_ptr<const Matrix> first_owner  = first_matrix;
+  const std::shared_ptr<const Matrix> second_owner = second_matrix;
+  using MatrixOperator = ImmersX::MaterializedOperator<Vector, Matrix>;
+  const auto sum       = ImmersX::detail::sum_materialized_matrices(
+    std::vector<MatrixOperator>{ImmersX::matrix_operator<Vector>(first_owner),
+                                      -2. * ImmersX::matrix_operator<Vector>(
+                                        second_owner)});
+
+  Vector source, result;
+  source.reinit(rows, MPI_COMM_WORLD);
+  result.reinit(rows, MPI_COMM_WORLD);
+  for (const auto row : rows)
+    source[row] = row + 1.;
+  source.compress(dealii::VectorOperation::insert);
+  sum->vmult(result, source);
+  for (const auto row : rows)
+    EXPECT_DOUBLE_EQ(result[row], 2. * (row + 1.) + ((row + 1) % size + 1.));
 }
 
 TEST(ContributorCore, BOTH_DistributedSumWithLongEmptyRowRanges)
