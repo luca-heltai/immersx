@@ -181,32 +181,27 @@ conservation, and solver-convergence results are reported with the runs.
 
 Both full-data jobs use 32 MPI ranks, P2 solid and DG2 flow elements,
 HLL-HDG flux, `Interior transmission = flux`, and second-order BDF time
-integration. Both use direct MUMPS, at most three direct corrections, a true
-relative residual target of `1e-8`, workspace relaxation 1,000, and a
-`Cj setup difference factor` of 0.25. The normal run has a per-rank MUMPS
-memory cap of 32,768 MiB; hypertension uses 24,576 MiB. Normal uses automatic
-MUMPS scaling (effective ICNTL(8)=7), pivot threshold `0.1`, and up to 64
-Krylov corrections. Hypertension uses automatic MUMPS scaling (effective
-ICNTL(8)=7), MUMPS's default pivot choice, and up to 32 Krylov corrections.
+integration. Both use direct MUMPS, a true relative residual target of
+`1e-8`, workspace relaxation 1,000, and a `Cj setup difference factor` of
+0.25. Normal uses pivot threshold `1.0`, iterative-8 scaling, up to eight
+direct corrections, up to 64 Krylov corrections, and a per-rank MUMPS memory
+cap of 49,152 MiB. Hypertension retains the successful default MUMPS
+pivot/scaling settings, allows up to three direct and 32 Krylov corrections,
+and has a per-rank memory cap of 24,576 MiB.
 Although both parameter files retain `Block preconditioner = automatic`, these
 direct-solver runs do not use an iterative block or BLR preconditioner. The
 steady KINSOL initialization allows at most five nonlinear iterations between
 Jacobian setups. These runs use direct MUMPS, not the experimental
 MUMPS-BLR-FGMRES path.
 
-The hypertensive campaign executable uses ImmersX
-[PR #531](https://github.com/luca-heltai/immersx/pull/531) at merge commit
-`d7ad10273a580d4f7ef6c10982586f15254b4594`. The normal campaign candidate uses
-ImmersX [PR #537](https://github.com/luca-heltai/immersx/pull/537), built from
-`3434796d5fb79e8d9b603dea1e16032fcbddc968` on master
-`4a16aecdd2b14e4c75fa9835cdd35df99d2f5891`. It includes PR #532's MUMPS
-symbolic-analysis reuse and adds the exact-MUMPS pivot-threshold control. The
-run links to deal.II 9.9.0-pre at `5d7a2dad39`, which exposes separate
-`analyze()` and `factorize()` calls, so symbolic analysis is reused; the
-normal threshold is `0.1`. The PR head's later formatter commit changes
-indentation only. Both runs use MetricFlowX
-[PR #120](https://github.com/luca-heltai/metric-flow-x/pull/120) at
-`5f347e7335ec8e2bbf5fbfe72915b0c57c6d8487`.
+Both runs use the current Debug/Release installation built from the ImmersX
+master tree at `ebf7c8ef9764fef50544cb5980d17b201fbe4218`, including the
+MUMPS pivot control from [PR #537](https://github.com/luca-heltai/immersx/pull/537)
+and assembled-global-matrix reuse from [PR #538](https://github.com/luca-heltai/immersx/pull/538).
+The installed source tree was `67c9d7c34bb7295f1e0f4b87129834d012564d60`,
+with the same tree as that master commit. Both use MetricFlowX main at
+`5f347e7335ec8e2bbf5fbfe72915b0c57c6d8487` and deal.II 9.9.0-pre at
+`5d7a2dad39`.
 
 The coupled adapter retains assembled global matrices for fixed wall operators
 and their scaled forms/transposes across Jacobian snapshots. The exterior
@@ -229,30 +224,30 @@ Solver comparison and its current limitations are recorded in the
 The IDA error-control tolerances are absolute `1e-7` and relative `1e-4`; the
 initial absolute and relative factors are both 1,000, with algebraic variables
 protected during the ramp and the ramp also applied to solid fields. Normal
-holds the relaxed factors through 4.8 s and ramps to native tolerances by
+holds the relaxed factors through 4.4 s and ramps to native tolerances by
 5.6 s over one 0.8 s cycle, leaving the final three 0.8 s cycles at native
-tolerances. Hypertension holds them through 9.090909 s and reaches
-native tolerances at 9.454545 s, leaving the final three 0.727273 s cycles at
-native tolerances. Flow output is written every 0.02 s for normal and every
-0.0181818 s for hypertension. The final single-cycle windows are 7.2–8.0 s
-and 10.909091–11.636 s, respectively.
+tolerances. Hypertension holds them through 9.090909 s and reaches native
+tolerances at 9.454545 s, leaving the final three 0.727273 s cycles at native
+tolerances. Both runs write flow output every 0.018181818 s. The final
+single-cycle windows are 7.2–8.0 s and 10.909091–11.636 s, respectively.
 
 
 ## Full v3 run results
 
-The hypertensive full-history run completed from 0 to 11.636 s with 32 MPI
-ranks and automatic MUMPS scaling. IDA accepted 4,316 steps, set up the
-Jacobian 313 times, and performed 10,944 linear solves. The final relative
-mass imbalance was `8.21e-5`. The largest reported MUMPS workspace was
-24,347 MiB per rank, below the configured 24,576 MiB limit; the run exited
-successfully without an out-of-memory failure. Wall-clock time was about
-21.6 hours.
+The earlier #531 hypertensive full-history baseline completed from 0 to
+11.636 s with 32 MPI ranks. IDA accepted 4,316 steps, set up the Jacobian 313
+times, and performed 10,944 linear solves. Its final-time relative mass
+imbalance was `8.21e-5`; the maximum over its final three cycles was
+`2.83e-4`. The largest reported MUMPS workspace was 24,347 MiB per rank, below
+the 24,576 MiB limit, and wall-clock time was about 21.6 hours.
 
-The normal full-history run is still in progress. At the 30 November 2026
-22:21 UTC checkpoint it had reached 2.26/8.00 s, with relative mass imbalance
-`2.06e-6`; the final result will be added after completion. Both runs write
-the complete coupling-field history needed by replay in addition to the VTK
-snapshots.
+The current-code full-history normal and hypertensive reruns are still active.
+At the 2 December 2026 12:53 UTC checkpoint, their latest accepted output
+times were 0.727273/8.0 s and 1.818182/11.636 s, respectively. Their replay
+manifests each validated all 97 payloads. These are progress checkpoints, not
+final results; final-cycle conservation, solver statistics, and wall-clock
+times will be added after both runs finish. Both runs write the complete
+coupling-field history needed by replay in addition to the VTK snapshots.
 
 Each run sets a distinct `MetricFlowX coupling/Flow history directory` under
 its output root. This directory stores the full coupling history used by the
