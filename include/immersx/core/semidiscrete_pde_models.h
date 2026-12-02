@@ -190,7 +190,8 @@ namespace ImmersX
       const MaterializedOperator<VectorType, MatrixType> &source,
       const dealii::AffineConstraints<double>            &constraints)
     {
-      auto result        = source;
+      auto result = source;
+      result.clear_direct_matrix_source();
       result.view        = constrained_operator(source.view, constraints);
       result.materialize = [source, &constraints]() {
         auto matrix = source.matrix();
@@ -213,6 +214,7 @@ namespace ImmersX
       const dealii::AffineConstraints<double>            &constraints)
     {
       auto result = source;
+      result.clear_direct_matrix_source();
       result.view =
         constrained_operator_with_identity(source.view, constraints);
       const auto impose_identity = [&constraints](MatrixType &matrix) {
@@ -243,6 +245,7 @@ namespace ImmersX
       const dealii::AffineConstraints<double>            &constraints)
     {
       auto result = source;
+      result.clear_direct_matrix_source();
       result.view = constrained_identity_operator(source.view, constraints);
       const auto impose_identity = [&constraints](MatrixType &matrix) {
         for (const auto row : matrix.locally_owned_range_indices())
@@ -357,6 +360,7 @@ namespace ImmersX
       const dealii::types::global_dof_index               offset)
     {
       auto result = source;
+      result.clear_direct_matrix_source();
       result.view =
         mixed_constrained_operator(source.view, constraints, offset);
       result.materialize = [source, &constraints, offset]() {

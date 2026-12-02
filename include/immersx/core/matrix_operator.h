@@ -78,6 +78,12 @@ namespace ImmersX
     using Materialize     = std::function<std::shared_ptr<MatrixType>()>;
     using MaterializeInto = std::function<void(MatrixType &)>;
 
+    struct DirectMatrixTerm
+    {
+      MatrixObserver source;
+      double         factor = 1.;
+    };
+
     Operator        view;
     Materialize     materialize;
     MaterializeInto materialize_into;
@@ -90,7 +96,8 @@ namespace ImmersX
      * Execution snapshots may retain this operator without copying it.
      * Native matrices that can change during evaluation must leave this false.
      */
-    bool immutable = false;
+    bool                          immutable = false;
+    std::vector<DirectMatrixTerm> direct_matrix_terms;
 
     bool
     is_materializable() const
@@ -122,6 +129,16 @@ namespace ImmersX
     source_matrix() const
     {
       return direct_matrix ? observed_matrix.get() : nullptr;
+    }
+
+    /** Clear provenance when a transformation changes matrix entries. */
+    void
+    clear_direct_matrix_source()
+    {
+      observed_matrix = nullptr;
+      observes_matrix = false;
+      direct_matrix   = false;
+      direct_matrix_terms.clear();
     }
   };
 
@@ -493,6 +510,110 @@ namespace ImmersX
           return result;
         }
     }
+
+    template <typename MatrixOperatorRange>
+    auto
+    collect_direct_matrix_terms(const MatrixOperatorRange &operators)
+    {
+      using MatrixOperator = typename MatrixOperatorRange::value_type;
+      using DirectTerm     = typename MatrixOperator::DirectMatrixTerm;
+      std::vector<DirectTerm> terms;
+      if (operators.empty())
+        return terms;
+
+      for (const auto &op : operators)
+        {
+          if (!op.immutable || op.direct_matrix_terms.empty())
+            return std::vector<DirectTerm>();
+          terms.insert(terms.end(),
+                       op.direct_matrix_terms.begin(),
+                       op.direct_matrix_terms.end());
+        }
+      return terms;
+    }
+
+    template <typename MatrixType, typename DirectTermRange>
+    void
+    sum_direct_matrix_terms_into(MatrixType            &destination,
+                                 const DirectTermRange &terms)
+    {
+      static_assert(has_distributed_partitions<MatrixType>::value,
+                    "Direct source assembly requires a distributed matrix.");
+      AssertThrow(!terms.empty(),
+                  dealii::ExcMessage("Cannot sum an empty matrix list."));
+      const auto *first = terms.front().source.get();
+      AssertThrow(first != nullptr,
+                  dealii::ExcMessage("A direct matrix source expired."));
+
+      const auto row_partition    = first->locally_owned_range_indices();
+      const auto column_partition = first->locally_owned_domain_indices();
+      const auto communicator     = first->get_mpi_communicator();
+      dealii::DynamicSparsityPattern sparsity(first->m(),
+                                              first->n(),
+                                              row_partition);
+      for (const auto &term : terms)
+        {
+          const auto *matrix = term.source.get();
+          AssertThrow(matrix != nullptr,
+                      dealii::ExcMessage("A direct matrix source expired."));
+          AssertThrow(matrix->m() == first->m() && matrix->n() == first->n() &&
+                        matrix->locally_owned_range_indices() ==
+                          row_partition &&
+                        matrix->locally_owned_domain_indices() ==
+                          column_partition &&
+                        matrix->get_mpi_communicator() == communicator,
+                      dealii::ExcMessage(
+                        "Direct matrix sources have incompatible layouts."));
+          for (const auto row : row_partition)
+            if (matrix->row_length(row) != 0)
+              for (auto entry = matrix->begin(row), end = matrix->end(row);
+                   entry != end;
+                   ++entry)
+                sparsity.add(row, entry->column());
+        }
+
+      destination.reinit(
+        row_partition, column_partition, sparsity, communicator, false);
+      for (const auto &term : terms)
+        {
+          const auto *matrix = term.source.get();
+          for (const auto row : row_partition)
+            if (matrix->row_length(row) != 0)
+              for (auto entry = matrix->begin(row), end = matrix->end(row);
+                   entry != end;
+                   ++entry)
+                destination.add(row,
+                                entry->column(),
+                                term.factor * entry->value());
+        }
+      destination.compress(dealii::VectorOperation::add);
+    }
+
+    template <typename DirectTermRange>
+    auto
+    sum_direct_matrix_terms(const DirectTermRange &terms)
+    {
+      using MatrixType = std::remove_const_t<
+        std::remove_pointer_t<decltype(terms.front().source.get())>>;
+      auto result = std::make_shared<MatrixType>();
+      sum_direct_matrix_terms_into(*result, terms);
+      return result;
+    }
+
+    template <typename MatrixOperatorRange>
+    auto
+    sum_materialized_matrices(const MatrixOperatorRange &operators)
+    {
+      using MatrixOperator = typename MatrixOperatorRange::value_type;
+      using MatrixType     = typename MatrixOperator::Matrix;
+      if constexpr (has_distributed_partitions<MatrixType>::value)
+        {
+          const auto direct_terms = collect_direct_matrix_terms(operators);
+          if (!direct_terms.empty())
+            return sum_direct_matrix_terms(direct_terms);
+        }
+      return sum_matrices(operators);
+    }
   } // namespace detail
 
   /** Build a payload-free operator while retaining the source matrix. */
@@ -586,6 +707,7 @@ namespace ImmersX
     result.observes_matrix = true;
     result.direct_matrix   = true;
     result.immutable       = true;
+    result.direct_matrix_terms.push_back({result.observed_matrix, 1.});
     return result;
   }
 
@@ -597,10 +719,12 @@ namespace ImmersX
   {
     auto result          = source;
     result.direct_matrix = false;
-    result.view          = factor * source.view;
-    const auto cached    = source.immutable ?
-                             std::make_shared<std::shared_ptr<MatrixType>>() :
-                             nullptr;
+    for (auto &term : result.direct_matrix_terms)
+      term.factor *= factor;
+    result.view       = factor * source.view;
+    const auto cached = source.immutable ?
+                          std::make_shared<std::shared_ptr<MatrixType>>() :
+                          nullptr;
     if (source.is_materializable())
       result.materialize = [factor, source, cached]() {
         if (cached && *cached)
@@ -643,12 +767,12 @@ namespace ImmersX
   MaterializedOperator<VectorType, MatrixType>
   transpose_operator(const MaterializedOperator<VectorType, MatrixType> &source)
   {
-    auto result          = source;
-    result.direct_matrix = false;
-    result.view          = dealii::transpose_operator(source.view);
-    const auto cached    = source.immutable ?
-                             std::make_shared<std::shared_ptr<MatrixType>>() :
-                             nullptr;
+    auto result = source;
+    result.clear_direct_matrix_source();
+    result.view       = dealii::transpose_operator(source.view);
+    const auto cached = source.immutable ?
+                          std::make_shared<std::shared_ptr<MatrixType>>() :
+                          nullptr;
     if (source.is_materializable())
       result.materialize = [source, cached]() {
         if (cached && *cached)

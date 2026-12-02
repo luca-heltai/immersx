@@ -608,14 +608,46 @@ namespace ImmersX
       MatrixOperator        result;
       std::vector<Operator> views;
       views.reserve(operators.size());
+      bool all_immutable = true;
       for (const auto &op : operators)
-        views.push_back(op.view);
-      result.view        = sum_operator_views(std::move(views));
-      result.materialize = [operators]() {
-        return detail::sum_matrices(operators);
+        {
+          views.push_back(op.view);
+          all_immutable = all_immutable && op.immutable;
+        }
+      result.view             = sum_operator_views(std::move(views));
+      const auto direct_terms = detail::collect_direct_matrix_terms(operators);
+      if (all_immutable)
+        result.immutable = true;
+      if (!direct_terms.empty())
+        result.direct_matrix_terms = direct_terms;
+      const auto cached  = all_immutable ?
+                             std::make_shared<std::shared_ptr<MatrixType>>() :
+                             nullptr;
+      result.materialize = [operators, direct_terms, cached]() {
+        if (cached && *cached)
+          return *cached;
+        std::shared_ptr<MatrixType> matrix;
+        if constexpr (detail::has_distributed_partitions<MatrixType>::value)
+          if (!direct_terms.empty())
+            matrix = detail::sum_direct_matrix_terms(direct_terms);
+          else
+            matrix = detail::sum_matrices(operators);
+        else
+          matrix = detail::sum_matrices(operators);
+        if (cached)
+          *cached = matrix;
+        return matrix;
       };
-      result.materialize_into = [operators](MatrixType &destination) {
-        const auto matrix = detail::sum_matrices(operators);
+      const auto materialize  = result.materialize;
+      result.materialize_into = [direct_terms,
+                                 materialize](MatrixType &destination) {
+        if constexpr (detail::has_distributed_partitions<MatrixType>::value)
+          if (!direct_terms.empty())
+            {
+              detail::sum_direct_matrix_terms_into(destination, direct_terms);
+              return;
+            }
+        const auto matrix = materialize();
         if constexpr (detail::has_sparse_reinit<MatrixType>::value &&
                       !detail::has_distributed_partitions<MatrixType>::value)
           {
