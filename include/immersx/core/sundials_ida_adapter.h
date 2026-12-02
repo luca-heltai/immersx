@@ -86,6 +86,34 @@ namespace ImmersX
                     std::declval<const Matrix &>()))>> : std::true_type
     {};
 
+    template <typename MumpsSolver, typename = void>
+    struct has_mumps_cntl : std::false_type
+    {};
+
+    template <typename MumpsSolver>
+    struct has_mumps_cntl<
+      MumpsSolver,
+      std::void_t<decltype(std::declval<MumpsSolver &>().get_cntl())>>
+      : std::true_type
+    {};
+
+    template <typename MumpsSolver>
+    void
+    set_mumps_pivot_threshold(MumpsSolver                 &solver,
+                              const std::optional<double> &pivot_threshold)
+    {
+      if (!pivot_threshold)
+        return;
+
+      if constexpr (has_mumps_cntl<MumpsSolver>::value)
+        solver.get_cntl()[0] = *pivot_threshold;
+      else
+        AssertThrow(false,
+                    dealii::ExcMessage(
+                      "MUMPS pivot-threshold control requires a "
+                      "deal.II SparseDirectMUMPS::get_cntl() API."));
+    }
+
     template <typename MumpsSolver, typename Matrix>
     void
     analyze_and_factorize_mumps(MumpsSolver  &solver,
@@ -1111,6 +1139,24 @@ namespace ImmersX
       mumps_scaling_ = scaling;
     }
 
+    /** Override CNTL(1) for exact MUMPS solves. Values lie in [0,1]; the
+     * unset default preserves MUMPS's native threshold. Larger values can
+     * increase fill while improving numerical pivoting stability.
+     */
+    void
+    set_mumps_pivot_threshold(const double threshold)
+    {
+      AssertThrow(!connected_,
+                  dealii::ExcMessage(
+                    "Configure the MUMPS pivot threshold before solver "
+                    "initialization."));
+      AssertThrow(std::isfinite(threshold) && threshold >= 0.0 &&
+                    threshold <= 1.0,
+                  dealii::ExcMessage(
+                    "MUMPS pivot threshold must be finite and in [0,1]."));
+      mumps_pivot_threshold_ = threshold;
+    }
+
     /** Set MUMPS ICNTL(23), the working-memory limit in MB per rank.
      * Zero keeps MUMPS's automatic allocation. This is not a process RSS limit.
      */
@@ -1390,13 +1436,14 @@ namespace ImmersX
       }
 
       void
-      factorize(const LinearSolver        solver,
-                const MatrixType         &matrix,
-                const MPI_Comm            communicator,
-                const std::optional<int> &workspace_relaxation,
-                const int                 memory_limit_mb,
-                const bool                output_details,
-                const MumpsScaling        scaling)
+      factorize(const LinearSolver           solver,
+                const MatrixType            &matrix,
+                const MPI_Comm               communicator,
+                const std::optional<int>    &workspace_relaxation,
+                const std::optional<double> &pivot_threshold,
+                const int                    memory_limit_mb,
+                const bool                   output_details,
+                const MumpsScaling           scaling)
       {
         umfpack_.reset();
 #  ifdef DEAL_II_WITH_MUMPS
@@ -1491,6 +1538,7 @@ namespace ImmersX
                       communicator);
                     if (workspace_relaxation)
                       mumps_->get_icntl()[13] = *workspace_relaxation;
+                    detail::set_mumps_pivot_threshold(*mumps_, pivot_threshold);
                     mumps_->get_icntl()[22] = memory_limit_mb;
                     if (scaling == MumpsScaling::iterative_row_column)
                       mumps_->get_icntl()[7] = 8;
@@ -1517,6 +1565,7 @@ namespace ImmersX
                   communicator);
                 if (workspace_relaxation)
                   mumps_->get_icntl()[13] = *workspace_relaxation;
+                detail::set_mumps_pivot_threshold(*mumps_, pivot_threshold);
                 mumps_->get_icntl()[22] = memory_limit_mb;
                 if (scaling == MumpsScaling::iterative_row_column)
                   mumps_->get_icntl()[7] = 8;
@@ -1535,6 +1584,7 @@ namespace ImmersX
 #  else
             (void)communicator;
             (void)workspace_relaxation;
+            (void)pivot_threshold;
             (void)memory_limit_mb;
             (void)output_details;
             (void)scaling;
@@ -1699,6 +1749,7 @@ namespace ImmersX
                             *matrix,
                             composition_.communicator(),
                             mumps_workspace_relaxation_,
+                            mumps_pivot_threshold_,
                             mumps_memory_limit_mb_,
                             mumps_output_details_,
                             mumps_scaling_);
@@ -2914,6 +2965,7 @@ namespace ImmersX
                                        reduced,
                                        composition_.communicator(),
                                        mumps_workspace_relaxation_,
+                                       mumps_pivot_threshold_,
                                        mumps_memory_limit_mb_,
                                        mumps_output_details_,
                                        mumps_scaling_);
@@ -2929,6 +2981,7 @@ namespace ImmersX
                                        *monolithic,
                                        composition_.communicator(),
                                        mumps_workspace_relaxation_,
+                                       mumps_pivot_threshold_,
                                        mumps_memory_limit_mb_,
                                        mumps_output_details_,
                                        mumps_scaling_);
@@ -3183,17 +3236,18 @@ namespace ImmersX
     IDAToleranceRamp     tolerance_ramp_;
     Statistics           accumulated_statistics_;
     unsigned long jacobian_setups_ = 0, linear_solves_ = 0, restarts_ = 0,
-                  weight_evaluations_    = 0;
-    bool                ramp_stop_armed_ = false, ramp_stop_released_ = false;
-    std::optional<int>  mumps_workspace_relaxation_;
-    MumpsScaling        mumps_scaling_            = MumpsScaling::automatic;
-    double              mumps_blr_tolerance_      = 1.e-5;
-    unsigned int        mumps_blr_memory_limit_   = 0;
-    int                 mumps_memory_limit_mb_    = 0;
-    bool                mumps_blr_output_details_ = false;
-    bool                mumps_output_details_     = false;
-    bool                stop_at_output_times_     = false;
-    LinearSolver        linear_solver_            = LinearSolver::iterative;
+                  weight_evaluations_      = 0;
+    bool                  ramp_stop_armed_ = false, ramp_stop_released_ = false;
+    std::optional<int>    mumps_workspace_relaxation_;
+    std::optional<double> mumps_pivot_threshold_;
+    MumpsScaling          mumps_scaling_            = MumpsScaling::automatic;
+    double                mumps_blr_tolerance_      = 1.e-5;
+    unsigned int          mumps_blr_memory_limit_   = 0;
+    int                   mumps_memory_limit_mb_    = 0;
+    bool                  mumps_blr_output_details_ = false;
+    bool                  mumps_output_details_     = false;
+    bool                  stop_at_output_times_     = false;
+    LinearSolver          linear_solver_            = LinearSolver::iterative;
     BlockPreconditioner block_preconditioner_ = BlockPreconditioner::automatic;
     DirectFactorization direct_solver_;
     /** Size of the factorized Jacobian, for the MUMPS residual gate. */
