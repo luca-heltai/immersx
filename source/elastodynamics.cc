@@ -644,10 +644,21 @@ namespace ImmersX
   void
   ElastodynamicsSolver<dim, spacedim>::setup_system()
   {
+    setup_system(true);
+  }
+
+
+  template <int dim, int spacedim>
+  void
+  ElastodynamicsSolver<dim, spacedim>::setup_system(
+    const bool assemble_standalone_stiffness_and_damping)
+  {
     TimerOutput::Scope t(computing_timer, "Setup system");
     AssertThrow(fe_storage != nullptr,
                 ExcMessage("setup_fe() must be called first."));
 
+    standalone_stiffness_and_damping =
+      assemble_standalone_stiffness_and_damping;
     dh.distribute_dofs(*fe_storage);
     owned_dofs    = dh.locally_owned_dofs();
     relevant_dofs = DoFTools::extract_locally_relevant_dofs(dh);
@@ -726,14 +737,22 @@ namespace ImmersX
                                            owned_dofs,
                                            spatial_dsp,
                                            mpi_communicator);
-    homogeneous_stiffness_matrix_storage.reinit(owned_dofs,
-                                                owned_dofs,
-                                                spatial_dsp,
-                                                mpi_communicator);
-    homogeneous_damping_matrix_storage.reinit(owned_dofs,
-                                              owned_dofs,
-                                              spatial_dsp,
-                                              mpi_communicator);
+    if (standalone_stiffness_and_damping)
+      {
+        homogeneous_stiffness_matrix_storage.reinit(owned_dofs,
+                                                    owned_dofs,
+                                                    spatial_dsp,
+                                                    mpi_communicator);
+        homogeneous_damping_matrix_storage.reinit(owned_dofs,
+                                                  owned_dofs,
+                                                  spatial_dsp,
+                                                  mpi_communicator);
+      }
+    else
+      {
+        homogeneous_stiffness_matrix_storage.clear();
+        homogeneous_damping_matrix_storage.clear();
+      }
 
     body_force_storage.reinit(owned_dofs, mpi_communicator);
     cached_body_force.reinit(owned_dofs, mpi_communicator);
@@ -774,12 +793,15 @@ namespace ImmersX
     AssertThrow(fe_storage != nullptr && quadrature != nullptr,
                 ExcMessage("setup_fe() must be called before assembly."));
 
-    mass_matrix_storage                  = 0.;
-    stiffness_matrix_storage             = 0.;
-    damping_matrix_storage               = 0.;
-    homogeneous_mass_matrix_storage      = 0.;
-    homogeneous_stiffness_matrix_storage = 0.;
-    homogeneous_damping_matrix_storage   = 0.;
+    mass_matrix_storage             = 0.;
+    stiffness_matrix_storage        = 0.;
+    damping_matrix_storage          = 0.;
+    homogeneous_mass_matrix_storage = 0.;
+    if (standalone_stiffness_and_damping)
+      {
+        homogeneous_stiffness_matrix_storage = 0.;
+        homogeneous_damping_matrix_storage   = 0.;
+      }
 
     const auto &mesh_constraints = hanging_node_constraints_storage;
 
@@ -867,16 +889,19 @@ namespace ImmersX
             local_dof_indices,
             local_dof_indices,
             homogeneous_mass_matrix_storage);
-          displacement_constraints_storage.distribute_local_to_global(
-            cell_stiffness,
-            local_dof_indices,
-            local_dof_indices,
-            homogeneous_stiffness_matrix_storage);
-          displacement_constraints_storage.distribute_local_to_global(
-            cell_damping,
-            local_dof_indices,
-            local_dof_indices,
-            homogeneous_damping_matrix_storage);
+          if (standalone_stiffness_and_damping)
+            {
+              displacement_constraints_storage.distribute_local_to_global(
+                cell_stiffness,
+                local_dof_indices,
+                local_dof_indices,
+                homogeneous_stiffness_matrix_storage);
+              displacement_constraints_storage.distribute_local_to_global(
+                cell_damping,
+                local_dof_indices,
+                local_dof_indices,
+                homogeneous_damping_matrix_storage);
+            }
         }
 
     mass_matrix_storage.compress(VectorOperation::add);
@@ -888,8 +913,11 @@ namespace ImmersX
     stiffness_matrix_storage.compress(VectorOperation::add);
     damping_matrix_storage.compress(VectorOperation::add);
     homogeneous_mass_matrix_storage.compress(VectorOperation::add);
-    homogeneous_stiffness_matrix_storage.compress(VectorOperation::add);
-    homogeneous_damping_matrix_storage.compress(VectorOperation::add);
+    if (standalone_stiffness_and_damping)
+      {
+        homogeneous_stiffness_matrix_storage.compress(VectorOperation::add);
+        homogeneous_damping_matrix_storage.compress(VectorOperation::add);
+      }
 
     const auto set_constraint_diagonal =
       [&](MatrixType &destination, const double constrained_diagonal) {
@@ -899,8 +927,11 @@ namespace ImmersX
         destination.compress(VectorOperation::insert);
       };
     set_constraint_diagonal(homogeneous_mass_matrix_storage, 1.);
-    set_constraint_diagonal(homogeneous_stiffness_matrix_storage, 0.);
-    set_constraint_diagonal(homogeneous_damping_matrix_storage, 0.);
+    if (standalone_stiffness_and_damping)
+      {
+        set_constraint_diagonal(homogeneous_stiffness_matrix_storage, 0.);
+        set_constraint_diagonal(homogeneous_damping_matrix_storage, 0.);
+      }
     spatial_operators_ready = true;
     update_boundary_operators(par.time_parameters.initial_time);
   }
@@ -963,16 +994,22 @@ namespace ImmersX
                                                       indices,
                                                       indices,
                                                       stiffness_matrix_storage);
-          displacement_constraints_storage.distribute_local_to_global(
-            matrix, indices, indices, homogeneous_stiffness_matrix_storage);
+          if (standalone_stiffness_and_damping)
+            displacement_constraints_storage.distribute_local_to_global(
+              matrix, indices, indices, homogeneous_stiffness_matrix_storage);
         }
     robin_detail::assert_valid_boundary_data(invalid, mpi_communicator);
     stiffness_matrix_storage.compress(VectorOperation::add);
-    homogeneous_stiffness_matrix_storage.compress(VectorOperation::add);
-    for (const auto &line : displacement_constraints_storage.get_lines())
-      if (owned_dofs.is_element(line.index))
-        homogeneous_stiffness_matrix_storage.set(line.index, line.index, 0.);
-    homogeneous_stiffness_matrix_storage.compress(VectorOperation::insert);
+    if (standalone_stiffness_and_damping)
+      {
+        homogeneous_stiffness_matrix_storage.compress(VectorOperation::add);
+        for (const auto &line : displacement_constraints_storage.get_lines())
+          if (owned_dofs.is_element(line.index))
+            homogeneous_stiffness_matrix_storage.set(line.index,
+                                                     line.index,
+                                                     0.);
+        homogeneous_stiffness_matrix_storage.compress(VectorOperation::insert);
+      }
     robin_operator_time = time;
     ++assembly_statistics_storage.robin_operators;
     system_matrix_time_step.reset();
@@ -1283,6 +1320,11 @@ namespace ImmersX
     const double dt,
     const double theta)
   {
+    AssertThrow(standalone_stiffness_and_damping,
+                ExcMessage(
+                  "Standalone time integration requires homogeneous stiffness "
+                  "and damping matrices; call setup_system(true) and "
+                  "assemble_operators()."));
     const bool same_step =
       system_matrix_time_step.has_value() &&
       std::abs(*system_matrix_time_step - dt) <=
@@ -1576,6 +1618,11 @@ namespace ImmersX
   void
   ElastodynamicsSolver<dim, spacedim>::advance_one_timestep(const double dt)
   {
+    AssertThrow(standalone_stiffness_and_damping,
+                ExcMessage(
+                  "Standalone time integration requires homogeneous stiffness "
+                  "and damping matrices; call setup_system(true) and "
+                  "assemble_operators()."));
     AssertThrow(dt > 0.,
                 ExcMessage("Cannot advance with a non-positive time step."));
 
@@ -2011,6 +2058,9 @@ namespace ImmersX
   const typename ElastodynamicsSolver<dim, spacedim>::MatrixType &
   ElastodynamicsSolver<dim, spacedim>::homogeneous_stiffness_matrix() const
   {
+    AssertThrow(standalone_stiffness_and_damping,
+                ExcMessage("Homogeneous stiffness was not assembled; call "
+                           "setup_system(true) and assemble_operators()."));
     return homogeneous_stiffness_matrix_storage;
   }
 
@@ -2019,6 +2069,9 @@ namespace ImmersX
   const typename ElastodynamicsSolver<dim, spacedim>::MatrixType &
   ElastodynamicsSolver<dim, spacedim>::homogeneous_damping_matrix() const
   {
+    AssertThrow(standalone_stiffness_and_damping,
+                ExcMessage("Homogeneous damping was not assembled; call "
+                           "setup_system(true) and assemble_operators()."));
     return homogeneous_damping_matrix_storage;
   }
 

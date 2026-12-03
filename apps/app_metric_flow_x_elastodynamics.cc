@@ -766,7 +766,7 @@ namespace
       point.mode_values = {point.mode_vector[0],
                            point.mode_vector[1],
                            point.mode_vector[2]};
-    solid_problem.setup_system();
+    solid_problem.setup_system(false);
     if (enable_co_refinement)
       {
         const auto               &mesh = solid_problem.triangulation();

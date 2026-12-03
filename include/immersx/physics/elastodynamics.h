@@ -263,6 +263,13 @@ namespace ImmersX
     void
     setup_system();
 
+    /** Set up the spatial problem and optionally assemble homogeneous stiffness
+     * and damping matrices used only by standalone time integration. The
+     * homogeneous mass matrix is always assembled for initial acceleration.
+     */
+    void
+    setup_system(bool assemble_standalone_stiffness_and_damping);
+
     /** Assemble `M`, `K`, `D` once after setup_system(). Repeated calls reuse
      * the operators until the next spatial setup.
      */
@@ -575,6 +582,7 @@ namespace ImmersX
       time_preconditioner;
 
     bool                          spatial_operators_ready           = false;
+    bool                          standalone_stiffness_and_damping  = true;
     bool                          system_matrix_storage_initialized = false;
     mutable std::optional<double> system_matrix_time_step;
     double                        system_matrix_theta = 0.;
