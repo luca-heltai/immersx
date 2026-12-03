@@ -19,6 +19,7 @@
 #include <immersx/physics/elastodynamics.h>
 #include <immersx/physics/elastodynamics_semidiscrete.h>
 
+#include <cmath>
 #include <map>
 #include <string>
 
@@ -178,6 +179,55 @@ TEST(Elastodynamics, BOTH_StaticLoadsSurviveRefinementAndRepeatedAssembly)
       if (cycle == 0)
         problem.refine_global();
     }
+}
+
+
+TEST(Elastodynamics, BOTH_CoupledSetupOmitsStandaloneMatrices)
+{
+  ParameterAcceptor::clear();
+  ElastodynamicsParameters<2> parameters;
+  configure_reuse_problem(R"(
+    subsection Elastodynamics
+      set Robin boundary ids = 0,1
+      subsection Fixed step
+        set Policy = fixed
+        set Time step = 0.1
+      end
+      subsection Functions
+        subsection Robin coefficient
+          set Function expression = 2+x+t
+        end
+      end
+    end
+  )");
+
+  Problem problem(parameters);
+  problem.make_grid();
+  problem.setup_fe();
+  problem.setup_system(false);
+  problem.assemble_operators();
+
+  EXPECT_GT(problem.homogeneous_mass_matrix().n_nonzero_elements(), 0u);
+  EXPECT_THROW(problem.homogeneous_stiffness_matrix(), ExceptionBase);
+  EXPECT_THROW(problem.homogeneous_damping_matrix(), ExceptionBase);
+
+  EXPECT_EQ(problem.assembly_statistics().robin_operators, 1u);
+  problem.update_boundary_operators(0.);
+  EXPECT_EQ(problem.assembly_statistics().robin_operators, 1u);
+  const auto x_translation = component_direction(problem, 0);
+  VectorType action;
+  action.reinit(x_translation);
+  problem.stiffness_matrix().vmult(action, x_translation);
+  EXPECT_NEAR(x_translation * action, 5., 1.e-12);
+  problem.update_boundary_operators(.4);
+  EXPECT_EQ(problem.assembly_statistics().robin_operators, 2u);
+  problem.stiffness_matrix().vmult(action, x_translation);
+  EXPECT_NEAR(x_translation * action, 5.8, 1.e-12);
+
+  VectorType acceleration;
+  problem.initial_acceleration(acceleration);
+  EXPECT_TRUE(std::isfinite(acceleration.l2_norm()));
+  EXPECT_THROW(problem.solve(), ExceptionBase);
 }
 
 
