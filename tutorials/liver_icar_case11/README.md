@@ -218,7 +218,7 @@ keeping a second large sparse sum alive. PR #531 keeps the best finite
 solution by true MUMPS residual and fixes the Jx-b sign used during refinement.
 
 Solver comparison and its current limitations are recorded in the
-[iCard11 campaign results](https://github.com/luca-heltai/immersx/issues/446#issuecomment-7254475865).
+[iCard11 campaign results](https://github.com/luca-heltai/immersx/issues/446#issuecomment-6967602659).
 
 The IDA error-control tolerances are absolute `1e-7` and relative `1e-4`; the
 initial absolute and relative factors are both 1,000, with algebraic variables
