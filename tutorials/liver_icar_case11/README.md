@@ -182,25 +182,36 @@ conservation, and solver-convergence results are reported with the runs.
 Both full-data jobs use 32 MPI ranks, P2 solid and DG2 flow elements,
 HLL-HDG flux, `Interior transmission = flux`, and second-order BDF time
 integration. Both use direct MUMPS, a true relative residual target of
-`1e-8`, workspace relaxation 1,000, and a `Cj setup difference factor` of
-0.25. Normal uses pivot threshold `1.0`, iterative-8 scaling, up to eight
-direct corrections, up to 64 Krylov corrections, and a per-rank MUMPS memory
-cap of 49,152 MiB. Hypertension retains the successful default MUMPS
-pivot/scaling settings, allows up to three direct and 32 Krylov corrections,
-and has a per-rank memory cap of 24,576 MiB.
+`1e-8`, and a `Cj setup difference factor` of 0.25. Normal uses pivot
+threshold `1.0`, iterative-8 scaling, up to eight direct corrections, up to
+64 Krylov corrections, and a per-rank MUMPS memory cap of 49,152 MiB.
+Hypertension uses the default pivot/scaling settings, up to three direct and
+32 Krylov corrections, and a per-rank memory cap of 28,672 MiB. Its MUMPS
+workspace relaxation is 3,000%; the normal run uses 1,000%.
 Although both parameter files retain `Block preconditioner = automatic`, these
 direct-solver runs do not use an iterative block or BLR preconditioner. The
 steady KINSOL initialization allows at most five nonlinear iterations between
 Jacobian setups. These runs use direct MUMPS, not the experimental
 MUMPS-BLR-FGMRES path.
 
-Both runs use the current Debug/Release installation built from the ImmersX
-master tree at `ebf7c8ef9764fef50544cb5980d17b201fbe4218`, including the
-MUMPS pivot control from [PR #537](https://github.com/luca-heltai/immersx/pull/537)
-and assembled-global-matrix reuse from [PR #538](https://github.com/luca-heltai/immersx/pull/538).
-The installed source tree was `67c9d7c34bb7295f1e0f4b87129834d012564d60`,
-with the same tree as that master commit. Both use MetricFlowX main at
-`5f347e7335ec8e2bbf5fbfe72915b0c57c6d8487` and deal.II 9.9.0-pre.
+Both runs use the Debug/Release installation built from ImmersX master
+`ebf7c8ef9764fef50544cb5980d17b201fbe4218`, including MUMPS pivot control
+from [PR #537](https://github.com/luca-heltai/immersx/pull/537) and
+assembled-global-matrix reuse from
+[PR #538](https://github.com/luca-heltai/immersx/pull/538). They use
+MetricFlowX main `5f347e7335ec8e2bbf5fbfe72915b0c57c6d8487` and deal.II
+9.9.0-pre. The current `installations-gpu/current` prefix has since been
+updated to ImmersX master
+`ef177be3f2738e6c332f4f8a23e79aa1564b2f7d`, including merged
+[PR #539](https://github.com/luca-heltai/immersx/pull/539). That change skips
+two unused homogeneous matrices in the coupled path; the already-running
+simulations retain their original executable and inputs.
+
+The first hypertensive retry stopped at 11.472727 s with MUMPS
+`INFOG(1)=-20` and `INFOG(2)=220653460`, indicating that its internal MPI
+receive buffer was too small. The current retry raises the workspace
+relaxation from 1,000% to 3,000% and the per-rank memory limit from 24,576 to
+28,672 MiB.
 
 The coupled adapter retains assembled global matrices for fixed wall operators
 and their scaled forms/transposes across Jacobian snapshots. The exterior
@@ -240,13 +251,38 @@ imbalance was `8.21e-5`; the maximum over its final three cycles was
 `2.83e-4`. The largest reported MUMPS workspace was 24,347 MiB per rank, below
 the 24,576 MiB limit, and wall-clock time was about 21.6 hours.
 
-The current-code full-history normal and hypertensive reruns are still active.
-At the 2 December 2026 12:53 UTC checkpoint, their latest accepted output
-times were 0.727273/8.0 s and 1.818182/11.636 s, respectively. Their replay
-manifests each validated all 97 payloads. These are progress checkpoints, not
-final results; final-cycle conservation, solver statistics, and wall-clock
-times will be added after both runs finish. Both runs write the complete
-coupling-field history needed by replay in addition to the VTK snapshots.
+The current-code normal full-history rerun completed from 0 to 8 s with
+32 MPI ranks and 441 synchronized output frames. Its replay history contains
+all 441 output times. Over the final three native-tolerance cycles (5.6-8.0 s,
+133 samples), the maximum absolute relative mass imbalance was `2.6306e-4`
+at 7.963636 s; it was `2.5193e-5` at the final time. Wall-clock time was
+26 h 17 min. A separate first-factorization comparison took 86 s on 32 ranks
+versus 120 s on 64, so the campaign uses 32 ranks.
+
+The current-code hypertensive full-history rerun completed from 0 to 11.636 s
+with 641 synchronized flow, pressure-jump, and solid output frames. Its replay
+history contains all 641 output times, and the run exited with code 0. IDA
+accepted 4,357 steps, set up the Jacobian 322 times, and performed 10,948
+linear solves. Over the final three native-tolerance cycles (9.454545–11.636 s,
+121 samples), the maximum absolute relative mass imbalance was `2.8335e-4` at
+9.454545 s; the final value was `3.0422e-5`. The maximum absolute dimensional
+imbalance was `2.8116e-9 m^3/s`. The run used 32 MPI ranks and completed in 18 h
+31 min. Direct MUMPS used up to 3 direct and 32 Krylov corrections, relative
+target `1e-8`, ICNTL(14)=3,000%, and a 28,672 MiB/rank memory limit. The earlier
+attempt with 1,000% workspace and 24,576 MiB/rank failed near 11.472727 s with
+`INFOG(1)=-20` and `INFOG(2)=220653460`; raising the workspace let this rerun
+finish. Both runs write the complete coupling-field history needed by replay
+in addition to the VTK snapshots.
+
+The final-cycle-only analysis archive is available on shared scratch at
+`/scratch/lheltai/archive/codes/ircad11-v3-final-cycles-imm538-20261202.tar.gz`
+(SHA256 `980127200a9ef6ec9b4feb212952bd4dcc256ecd54b0489b881c8577da763f6d`).
+It contains normal frames 396–440 (45 samples, 7.2–8.0 s) and hypertensive
+frames 600–640 (41 samples, 10.909091–11.636 s), with referenced VTK pieces,
+filtered time series, and replay snapshots. The 11.636 s endpoint is clipped
+to the input horizon; the package manifest records this offset from the nominal
+cycle endpoint. The tar contains 11,744 entries, and its sidecar validates
+11,637 files.
 
 Each run sets a distinct `MetricFlowX coupling/Flow history directory` under
 its output root. This directory stores the full coupling history used by the
