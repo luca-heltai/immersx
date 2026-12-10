@@ -100,3 +100,7 @@ under their respective parameter subsections. Lifted elasticity also requires
 Robin ids to be disjoint from weak Dirichlet and normal-flux ids. Robin face
 integration supports the same hypercube and simplex meshes as the volume
 problem.
+
+## Vascular tissue experiments
+
+The [Belponer, Caiazzo and Heltai reproduction guide](https://github.com/luca-heltai/immersx/tree/master/tutorials/elasticity/belponer_caiazzo_heltai) gives the parameter files, build commands and reference tables for the vascular tissue paper. It covers disk convergence, angular modes, and reactions of regular, random and concentrated arrays. The guide maps the new solver outputs to the manuscript figures and tables.
