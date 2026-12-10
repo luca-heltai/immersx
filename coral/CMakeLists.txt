@@ -73,7 +73,7 @@ foreach(_build_type ${_d2_build_types})
                 source/lifted_elasticity_3d.cc)
     endif()
 
-    target_compile_features(${_plugin} PRIVATE cxx_std_17)
+    target_compile_features(${_plugin} PRIVATE cxx_std_20)
     target_include_directories(${_plugin}
       PRIVATE
         "${_immersx_coral_include_dir}"
