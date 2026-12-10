@@ -372,9 +372,9 @@ TEST(MetricFlowX, BOTH_JacobianActionsMatchNativeMatrices)
 
 TEST(MetricFlowX, BOTH_ViscoelasticDerivativeOwnerRetainsPriorSnapshot)
 {
-#ifndef METRIC_FLOW_X_WALL_LAW_H
+#  ifndef METRIC_FLOW_X_WALL_LAW_H
   GTEST_SKIP() << "The installed MetricFlowX supports only elastic walls.";
-#endif
+#  endif
   dealii::ParameterAcceptor::clear();
   Problem                         problem(MPI_COMM_WORLD);
   ImmersX::TimeIntervalParameters time_parameters("/", false);
