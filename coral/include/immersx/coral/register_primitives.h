@@ -30,6 +30,16 @@
 #include <string>
 #include <type_traits>
 
+#ifdef DEAL_II_WITH_TRILINOS
+// EnTT detects this distributed vector as a sequence, but its iterators
+// cover only locally owned entries. Expose it as an opaque vector instead.
+namespace entt
+{
+  template <>
+  struct meta_sequence_container_traits<dealii::TrilinosWrappers::MPI::Vector>;
+}
+#endif
+
 namespace ImmersX::Coral
 {
   template <int spacedim, typename Value>
