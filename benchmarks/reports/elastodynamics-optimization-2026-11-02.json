@@ -3,7 +3,7 @@
   "baseline_revision": "6bd61abda38cd1c7908eea60623023f6d566ac56",
   "optimized_revision": "930f0c4a954b772c1edb97cfce249e8d25db5129",
   "initial_schur_revision": "0fd9473cdf2811c0354afcaa335af70637f5afe3",
-  "run_node": "gpu02",
+  "run_node": "compute-node-a",
   "cpu": "AMD EPYC7763",
   "ranks": 1,
   "thread_limit": 1,
@@ -523,10 +523,10 @@
   ],
   "baseline_replay": {
     "source_revision": "6bd61abda38cd1c7908eea60623023f6d566ac56",
-    "host": "gpu02",
+    "host": "compute-node-a",
     "ranks": 1,
     "thread_limit": 1,
-    "build": "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-gpu04",
+    "build": "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-compute-node-b",
     "executables": {
       "elasticity": "2d1d040baee3ed26114ab71ac0640a02560d13fd48c1d1cc39c17ff010170fc4",
       "elastodynamics": "7fa2f7ee7d296d4f44c9d28203ccc2e2de75c07810ec456932320eea0e592ed8",
@@ -541,7 +541,7 @@
         "input_sha256": "a79d94ff98d01bfbcaa442feeea71824a23785a8c7c45966c8b7a4bd256ad3e6",
         "log": "r7-elasticity-1/run.log",
         "command": [
-          "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-gpu04/elasticity",
+          "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-compute-node-b/elasticity",
           "/data/home/lheltai/codes/perf-elastodynamics-20261102/baseline-replay/r7-elasticity-1/input.prm"
         ],
         "timers": {
@@ -596,7 +596,7 @@
         "input_sha256": "487f7e1aabb77a36cecf77fd31729564ee31ef1874d72ca36c45e369929aabe5",
         "log": "r7-elastodynamics-1/run.log",
         "command": [
-          "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-gpu04/elastodynamics",
+          "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-compute-node-b/elastodynamics",
           "/data/home/lheltai/codes/perf-elastodynamics-20261102/baseline-replay/r7-elastodynamics-1/input.prm"
         ],
         "timers": {
@@ -660,7 +660,7 @@
         "input_sha256": "4f6a4812ffed65bd72bc33769ab3775a38b904069d5e236b32b356bd2ff791a6",
         "log": "r7-adapter1-1/run.log",
         "command": [
-          "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-gpu04/elastodynamics_adapter",
+          "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-compute-node-b/elastodynamics_adapter",
           "/data/home/lheltai/codes/perf-elastodynamics-20261102/baseline-replay/r7-adapter1-1/input.prm"
         ],
         "timers": {
@@ -1007,7 +1007,7 @@
         "input_sha256": "4d7f35f989734faf03fb4a1564b06c7287a45934d4fe92510ed506b448ebca04",
         "log": "r7-adapter5-1/run.log",
         "command": [
-          "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-gpu04/elastodynamics_adapter",
+          "/data/home/lheltai/codes/perf-elastodynamics-20261102/build-compute-node-b/elastodynamics_adapter",
           "/data/home/lheltai/codes/perf-elastodynamics-20261102/baseline-replay/r7-adapter5-1/input.prm"
         ],
         "timers": {

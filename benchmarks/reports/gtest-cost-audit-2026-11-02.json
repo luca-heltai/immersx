@@ -268,7 +268,7 @@
             2
           ],
           "per_case_timeout_seconds": 120,
-          "toolchain": "deal.II9.8/Trilinos/GNU11.4 on gpu02",
+          "toolchain": "deal.II9.8/Trilinos/GNU11.4 on compute-node-a",
           "max_observed_case_wall_seconds": 7.150097068399191,
           "all_original_oracle_tolerances_retained": true,
           "notes": [
@@ -16980,7 +16980,7 @@
   },
   "integrated_validation": {
     "source_revision": "7438d9539d8c34c1d8273d80c534a078bf7bb82f",
-    "node": "gpu02",
+    "node": "compute-node-a",
     "configuration": {
       "compiler": "GNU 11.4",
       "deal_ii": "9.8",

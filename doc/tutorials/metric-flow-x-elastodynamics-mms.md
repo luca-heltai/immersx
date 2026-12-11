@@ -700,7 +700,7 @@ one discretization error.
 
 ### Measured co-refinement sequence
 
-The following runs reached $T=0.1$ on gpu04-codex with a Release build,
+The following runs reached $T=0.1$ on an HPC node with a Release build,
 deal.II 9.8 and MetricFlowX 1.0.0 at
 `e98b2333ed41d0fcef027849e0efb460d9ada64d`. The first two levels used serial
 UMFPACK; the last used four MPI ranks and the factored iterative solver.

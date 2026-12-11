@@ -228,7 +228,7 @@ retains compiler/cache evidence and the cross-checkout cache verification.
 The {download}`case observations <../../benchmarks/reports/gtest-runtime-2026-11-02.jsonl>`
 retain baseline and integrated candidate timings by configuration and rank count.
 
-Local runs use GNU 11.4 and deal.II 9.8 on gpu02, with OpenMP and BLAS limited to
+Local runs use GNU 11.4 and deal.II 9.8 on an HPC node, with OpenMP and BLAS limited to
 one thread. They are distinct from hosted CI timings. Baseline cases interrupted
 at 120 seconds are lower bounds, and the two original Release serial AL parity
 failures remain recorded. The removed fine-grid accuracy study and the omitted
