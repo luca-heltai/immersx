@@ -2,7 +2,7 @@
   "schema_version": 1,
   "implementation_commit": "9acee240c918857ca10bdb2f8716e14d64faf37c",
   "environment": {
-    "host": "gpu04-codex",
+    "host": "compute-node-b",
     "build_type": "Release",
     "deal_ii": "9.8.0",
     "metric_flow_x_version": "1.0.0",

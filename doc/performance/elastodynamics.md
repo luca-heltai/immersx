@@ -28,7 +28,7 @@ The two IDA variants differ only in maximum BDF order: the default of one,
 or five. These are different integrators; their timings do not demonstrate
 equal temporal accuracy.
 
-Release binaries were built on gpu04 and run sequentially on gpu02, an AMD EPYC
+Release binaries were built on a separate node. Timings were measured sequentially on an AMD EPYC
 7763 node, with one MPI rank and OMP/OpenBLAS/MKL thread limits of one. No
 concurrent build ran on the measurement node. This is a serial comparison,
 not a scaling study or a measurement of GPU acceleration.
@@ -172,7 +172,7 @@ retains medians, ranges, binary checksums, original-binary replay, field
 comparisons, and validation provenance. Source references for both measured
 revisions are retained separately from later documentation changes.
 
-For the same 33,282-DoF problem on gpu02, optimized times are medians of
+For the same 33,282-DoF problem on an HPC node, optimized times are medians of
 three runs. Integrator settings, tolerances, output intervals, accepted step
 counts, and numbers of linear solves are unchanged within each row:
 
@@ -216,6 +216,6 @@ The focused CTest executables include the affected physics and execution-core
 tests. All 12 unit/integration/validation groups pass in Debug and Release,
 serially and with two MPI ranks, including simplex, embedded dimensions, and
 fiber-coupled cases. The new public header also compiles independently in both
-variants. Shared ccache contents were verified across gpu02/gpu04; representative
+variants. Shared ccache contents were verified across the two compute nodes; representative
 Release and Debug compilations in two distinct source/build trees each give a
 direct cache hit with stable source, build, macro, and debug prefix mappings.
