@@ -541,7 +541,7 @@ source records and exact audit commands remain in the release provenance.
 For the medium extension, the scaling bundle retains
 `audits/clean-api-medium-20ms-mpi8/clean-api-medium-20ms-mpi8-commands.json`,
 which records the four exact auditor subprocess arrays. The original wrapper is
-`provenance/postprocessing/audit_liver_scale_case_v3.py`. Its recorded GPU04
+`provenance/postprocessing/audit_liver_scale_case_v3.py`. Its recorded build
 and virtual-environment paths are execution provenance. Use the underlying
 scripts with explicit relocated paths; the wrapper retains its original,
 nonportable directory layout. Portable auditor copies are under the addendum
@@ -552,7 +552,7 @@ use that directory for `--archive-dir` and the selected run's actual
 
 ## Open the recorded fields in ParaView
 
-The full 3D result series are retained on `gpu04-codex` under
+The full 3D result series are retained in the execution archive under
 `/data/home/lheltai/codes/liver-icar-20261105`. Open the following collections:
 
 ~~~text

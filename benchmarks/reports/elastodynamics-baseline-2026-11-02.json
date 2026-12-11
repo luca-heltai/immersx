@@ -1,7 +1,7 @@
 {
   "head": "6bd61ab",
-  "build_node": "gpu04",
-  "run_node": "gpu02",
+  "build_node": "compute-node-b",
+  "run_node": "compute-node-a",
   "ranks": 1,
   "thread_limit": 1,
   "date": "2026-11-02",
@@ -60,10 +60,10 @@
       "r5-adapter1.prm": "16a15d21759ca74fa3597927835f1cc21c8295a4823b2002aab10a582450a041",
       "r7-adapter1.prm": "1a2aaac1ee9cbd8e1ad4368bb03d528c38b8e1f1d35174ba4e29dc11ddcb62e7",
       "r7-adapter5.prm": "e1c3a535e588f0c16627e089c46ab8f322bf2ad61ac3603e7c3578358f84da22",
-      "build-gpu04/elasticity": "2d1d040baee3ed26114ab71ac0640a02560d13fd48c1d1cc39c17ff010170fc4",
-      "build-gpu04/elastodynamics": "7fa2f7ee7d296d4f44c9d28203ccc2e2de75c07810ec456932320eea0e592ed8",
-      "build-gpu04/elastodynamics_adapter": "541610abf9722f4cbe679034d70065cc30f8d98dd7fac37b8499da9a565410c3",
-      "build-gpu04/libimmersx_lib.so": "62c5c9d0de10bced47a56cbcd8ddab6025986379f5dcb3600d478d0342e75c1d"
+      "build-compute-node-b/elasticity": "2d1d040baee3ed26114ab71ac0640a02560d13fd48c1d1cc39c17ff010170fc4",
+      "build-compute-node-b/elastodynamics": "7fa2f7ee7d296d4f44c9d28203ccc2e2de75c07810ec456932320eea0e592ed8",
+      "build-compute-node-b/elastodynamics_adapter": "541610abf9722f4cbe679034d70065cc30f8d98dd7fac37b8499da9a565410c3",
+      "build-compute-node-b/libimmersx_lib.so": "62c5c9d0de10bced47a56cbcd8ddab6025986379f5dcb3600d478d0342e75c1d"
     }
   },
   "records": {
