@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read or fast-forward the separate performance-data branch; never force push."""
+"""Read or append to the active performance archive."""
 import argparse
 import os
 from pathlib import Path
@@ -10,7 +10,9 @@ import tempfile
 from history import attempts, load
 from pipeline import git, merge
 
-BRANCH = "performance-data"
+# This series starts on the rewritten source history. The earlier series
+# retains the exact source SHA of each historical measurement.
+BRANCH = "performance-data-v2"
 
 
 def checkout(repo, destination):

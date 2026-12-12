@@ -90,10 +90,10 @@ def plan(args):
         if state.exists():
             baseline = load(state)["sha"]
         else:
-            # The activation commit, not CP8's old report SHA or all of Git history.
+            # Start at the first commit that introduced this series configuration.
             activation = git(args.repo, "log", "--first-parent", "--reverse",
                              "--diff-filter=A", "--format=%H", sha, "--",
-                             "scripts/performance/config.json").splitlines()
+                             "scripts/performance/measurements.json").splitlines()
             if not activation:
                 raise ValueError("performance monitoring has not been activated")
             baseline = activation[0]
@@ -120,7 +120,7 @@ def plan(args):
         if len(todo) > args.limit:
             raise ValueError("batch limit is too small for the current source and requested commit")
     selected = todo[:args.limit]
-    config = load(HERE / "config.json")
+    config = load(HERE / "measurements.json")
     save(args.output, {"schema_version": SCHEMA, "source_sha": sha,
                       "harness_sha": git(args.repo, "rev-parse", "HEAD"),
                       "baseline": baseline, "commits": commits,
