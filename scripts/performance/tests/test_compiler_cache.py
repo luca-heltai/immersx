@@ -41,7 +41,7 @@ class CompilerCache(unittest.TestCase):
             for path, name in ((source, "source"), (build, "build")):
                 for kind in ("file", "debug", "macro"):
                     self.assertIn(f"-f{kind}-prefix-map={path}=/immersx/{name}", options)
-            self.assertEqual(env["CCACHE_DIR"], str(root / "cache"))
+            self.assertEqual(env["CCACHE_DIR"], str((root / "cache").resolve()))
             self.assertEqual(env["CCACHE_BASEDIR"], str(source))
             self.assertEqual(env["CCACHE_NOHASHDIR"], "true")
             self.assertEqual(effective.call_args.kwargs["env"], env)
