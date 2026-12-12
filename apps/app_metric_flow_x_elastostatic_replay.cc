@@ -14,9 +14,11 @@
 
 #ifdef IMMERSX_WITH_METRIC_FLOW_X
 
-// Parse SUNDIALS' conversion operator before OpenCascade defines its
-// Handle(Class) macro through io/utils.h.
-#  include <deal.II/sundials/sundials_handle.h>
+// Newer deal.II releases declare a SUNDIALS conversion operator that must be
+// parsed before io/utils.h brings in OpenCascade's Handle(Class) macro.
+#  if __has_include(<deal.II/sundials/sundials_handle.h>)
+#    include <deal.II/sundials/sundials_handle.h>
+#  endif
 
 #  include <immersx/io/utils.h>
 #  include <immersx/physics/metric_flow_x_elastostatic_replay.h>
