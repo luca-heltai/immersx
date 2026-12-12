@@ -49,9 +49,15 @@ namespace
         const auto feedback = problem.split_pressure_over_dofs({3}, pressure);
         ASSERT_EQ(feedback.size(), 1u);
         ASSERT_EQ(feedback[0].size(), 3u);
-        EXPECT_NEAR(feedback[0][0], pressure[0], 1.e-10);
+        // The three cell centres lie at 1/6, 1/2 and 5/6 of the interval
+        // between the two inclusion pressures.
+        EXPECT_NEAR(feedback[0][0],
+                    (5. * pressure[0] + pressure[1]) / 6.,
+                    1.e-10);
         EXPECT_NEAR(feedback[0][1], .5 * (pressure[0] + pressure[1]), 1.e-10);
-        EXPECT_NEAR(feedback[0][2], pressure[1], 1.e-10);
+        EXPECT_NEAR(feedback[0][2],
+                    (pressure[0] + 5. * pressure[1]) / 6.,
+                    1.e-10);
       }();
     MPI_Barrier(MPI_COMM_WORLD);
     auto displacement    = problem.solution.block(0);
