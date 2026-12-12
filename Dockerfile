@@ -41,8 +41,8 @@ RUN set -eu; for config in Release Debug; do \
       grep -F "ImmersX Coral plugins enabled" "/tmp/immersx-$config-configure.log"; \
       cmake --build "/build/$config" -j "$BUILD_JOBS"; \
       cmake --install "/build/$config"; \
-    done \
-    && rm /opt/immersx/bin/coupled_elasticity /opt/immersx/bin/pseudocoupling1D
+    done
+RUN rm /opt/immersx/bin/coupled_elasticity /opt/immersx/bin/pseudocoupling1D
 
 FROM ${CORAL_IMAGE}
 USER root

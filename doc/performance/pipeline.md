@@ -13,7 +13,7 @@ Explicit job dependencies enforce this order:
 1. Plan monitored commits, build the existing benchmark targets with
    `IMMERSX_BUILD_BENCHMARKS=ON`, run them, and normalize their JSONL.
 2. Upload the batch, including failed attempts. On trusted `master` runs only,
-   append it to `performance-data`. Generate the report.
+   append it to `performance-data-v2`. Generate the report.
 3. Check out the same source SHA, verify the report's `source_sha`, and build
    Sphinx/Doxygen. Copy report assets **after** `scripts/build_doc.sh` recreates
    the site directory, before uploading Pages.
@@ -55,9 +55,9 @@ measurements. The ledger records these observed paths; Git history alone does
 not identify every past value of the master ref.
 
 The initial monitoring baseline is explicitly the first first-parent commit
-that adds `scripts/performance/config.json` to `master` (the activation commit).
+that adds `scripts/performance/measurements.json` to `master` (the activation commit).
 That commit is included. The planner persists its full SHA in
-`performance-data:baseline.json`; it never starts from the beginning of the
+`performance-data-v2:baseline.json`; it never starts from the beginning of the
 repository, and it never imports the checked-in historical CP8 reports as new
 measurements. The timing baseline is different: it is the first valid result
 in each compatible environment/case series.
@@ -180,7 +180,11 @@ prerequisite, not something this PR configures.
 
 ## Archive and schema version 1
 
-`performance-data` is a separate Git branch, created by the first official
+The active archive starts a new measurement series on the current source
+history. The previous `performance-data` archive retains its original source
+revisions and measurements.
+
+`performance-data-v2` is a separate Git branch, created by the first official
 writer if repository policy permits `GITHUB_TOKEN` to create/update it. It has:
 
 ```text
