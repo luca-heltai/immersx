@@ -225,8 +225,11 @@ class GitPlanning(unittest.TestCase):
             git(repo, "init"); git(repo, "config", "user.name", "Test")
             git(repo, "config", "user.email", "test@example.org")
             shas = []
+            legacy = repo / "scripts/performance/config.json"
+            save(legacy, {})
             for i in range(4):
-                if i == 1: save(repo / "scripts/performance/config.json", {})
+                if i == 1:
+                    legacy.rename(legacy.with_name("measurements.json"))
                 (repo / "test").write_text(str(i)); git(repo, "add", ".")
                 git(repo, "commit", "-m", f"Synthetic commit {i}")
                 shas.append(git(repo, "rev-parse", "HEAD"))
@@ -256,7 +259,7 @@ class GitPlanning(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not been activated"):
                 plan(args)
             git(repo, "switch", "-c", "feature")
-            save(repo / "scripts/performance/config.json", {})
+            save(repo / "scripts/performance/measurements.json", {})
             git(repo, "add", "."); git(repo, "commit", "-m", "Synthetic feature activation")
             feature = git(repo, "rev-parse", "HEAD")
             git(repo, "switch", "master"); git(repo, "merge", "--no-ff", "feature", "-m", "Synthetic activation merge")
@@ -288,6 +291,11 @@ class GitPlanning(unittest.TestCase):
             archive_attempt(archive, attempt()); git(archive, "add", ".")
             git(archive, "commit", "-m", "Synthetic archive")
             git(archive, "push", "origin", "HEAD:refs/heads/performance-data")
+            legacy_head = git(remote, "rev-parse", "refs/heads/performance-data")
+            fresh = tmp / "fresh"; fresh.mkdir()
+            self.assertFalse(checkout(repo, fresh))
+            self.assertEqual(list(attempts(fresh)), [])
+            git(archive, "push", "origin", "HEAD:refs/heads/performance-data-v2")
             other = tmp / "second"; other.mkdir()
             self.assertTrue(checkout(repo, other)); self.assertEqual(len(attempts(other)), 1)
             plan_file = tmp / "plan.json"
@@ -299,11 +307,12 @@ class GitPlanning(unittest.TestCase):
                        "--incoming", str(batch), "--plan", str(plan_file)]
             local_env = {**os.environ, "GITHUB_ACTIONS": "false"}
             subprocess.run(publish, check=True, capture_output=True, env=local_env)
-            first_head = git(remote, "rev-parse", "refs/heads/performance-data")
+            first_head = git(remote, "rev-parse", "refs/heads/performance-data-v2")
             subprocess.run(publish, check=True, capture_output=True, env=local_env)
-            self.assertEqual(git(remote, "rev-parse", "refs/heads/performance-data"), first_head)
+            self.assertEqual(git(remote, "rev-parse", "refs/heads/performance-data-v2"), first_head)
             final = tmp / "final"; final.mkdir(); checkout(repo, final)
             self.assertEqual(len(attempts(final)), 2)
+            self.assertEqual(git(remote, "rev-parse", "refs/heads/performance-data"), legacy_head)
 
 
 class GitLedger(unittest.TestCase):
@@ -316,7 +325,7 @@ class GitLedger(unittest.TestCase):
         git(self.repo, "config", "user.name", "Test")
         git(self.repo, "config", "user.email", "test@example.org")
         self.pre_activation = self.commit("base")
-        save(self.repo / "scripts/performance/config.json", {})
+        save(self.repo / "scripts/performance/measurements.json", {})
         self.baseline = self.commit("activation")
         self.archive = self.root / "archive"
         self.plan_file = self.root / "plan.json"

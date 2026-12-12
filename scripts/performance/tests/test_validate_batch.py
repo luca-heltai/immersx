@@ -14,7 +14,7 @@ from history import expected_cases, normalize
 from test_particle_penalty import penalty_raw
 
 HERE = Path(__file__).resolve().parents[1]
-CONFIG = json.loads((HERE / "config.json").read_text())
+CONFIG = json.loads((HERE / "measurements.json").read_text())
 
 
 def complete_records():
