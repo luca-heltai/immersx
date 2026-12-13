@@ -22,9 +22,6 @@
   },
   "harness_sha": "3df2ae3e4a5f100451a8e7dcf4736139e1e6a0d8",
   "schema_version": 1,
-  "selected": [
-    "3df2ae3e4a5f100451a8e7dcf4736139e1e6a0d8",
-    "03e14d9f32d8d432048e9ba9875f517e9a7ee0f9"
-  ],
+  "selected": [],
   "source_sha": "3df2ae3e4a5f100451a8e7dcf4736139e1e6a0d8"
 }
