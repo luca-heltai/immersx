@@ -1,0 +1,30 @@
+{
+  "baseline": "2051ff4cdec078afeac1c0f0574548cfe444e872",
+  "commits": [
+    "2051ff4cdec078afeac1c0f0574548cfe444e872",
+    "86da3554b5f9110acf2d9d6ad795a7a64c81ac14",
+    "0a5f5ac18fef8929ccb3c3999a082d328335d0e0",
+    "8dd595bea320a1c761cec0bb679d6471796e5c7d"
+  ],
+  "configuration": {
+    "build_type": "Release",
+    "harness_version": 4,
+    "particle_penalty_ranks": [
+      1,
+      2
+    ],
+    "quadrature_recipe": "CP8: matching Q1 QGauss(2); heterogeneous QGauss(3); nonmatching/trace fixed benchmark rules; lifted representative=3 section=2 degree=0 thickness=0.05; particle_penalty Q1 QGauss(3) on partition-crossing tilted independently refined supports, gamma=2.75; distributed background and matrices; maximum-rank wall time",
+    "refinements": 3,
+    "repetitions": 9,
+    "timing_contract": "source-isolated; absent timing_scope is legacy-unspecified"
+  },
+  "harness_sha": "8dd595bea320a1c761cec0bb679d6471796e5c7d",
+  "schema_version": 1,
+  "selected": [
+    "8dd595bea320a1c761cec0bb679d6471796e5c7d",
+    "2051ff4cdec078afeac1c0f0574548cfe444e872",
+    "86da3554b5f9110acf2d9d6ad795a7a64c81ac14",
+    "0a5f5ac18fef8929ccb3c3999a082d328335d0e0"
+  ],
+  "source_sha": "8dd595bea320a1c761cec0bb679d6471796e5c7d"
+}
