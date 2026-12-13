@@ -4,7 +4,9 @@
     "2051ff4cdec078afeac1c0f0574548cfe444e872",
     "86da3554b5f9110acf2d9d6ad795a7a64c81ac14",
     "0a5f5ac18fef8929ccb3c3999a082d328335d0e0",
-    "8dd595bea320a1c761cec0bb679d6471796e5c7d"
+    "8dd595bea320a1c761cec0bb679d6471796e5c7d",
+    "03e14d9f32d8d432048e9ba9875f517e9a7ee0f9",
+    "3df2ae3e4a5f100451a8e7dcf4736139e1e6a0d8"
   ],
   "configuration": {
     "build_type": "Release",
@@ -18,13 +20,11 @@
     "repetitions": 9,
     "timing_contract": "source-isolated; absent timing_scope is legacy-unspecified"
   },
-  "harness_sha": "8dd595bea320a1c761cec0bb679d6471796e5c7d",
+  "harness_sha": "3df2ae3e4a5f100451a8e7dcf4736139e1e6a0d8",
   "schema_version": 1,
   "selected": [
-    "8dd595bea320a1c761cec0bb679d6471796e5c7d",
-    "2051ff4cdec078afeac1c0f0574548cfe444e872",
-    "86da3554b5f9110acf2d9d6ad795a7a64c81ac14",
-    "0a5f5ac18fef8929ccb3c3999a082d328335d0e0"
+    "3df2ae3e4a5f100451a8e7dcf4736139e1e6a0d8",
+    "03e14d9f32d8d432048e9ba9875f517e9a7ee0f9"
   ],
-  "source_sha": "8dd595bea320a1c761cec0bb679d6471796e5c7d"
+  "source_sha": "3df2ae3e4a5f100451a8e7dcf4736139e1e6a0d8"
 }
