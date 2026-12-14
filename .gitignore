@@ -54,6 +54,15 @@ data/lifted_elasticity/*
 !data/liver_icar_case11/
 data/liver_icar_case11/*
 !data/liver_icar_case11/*.in
+!data/liver_systemic/
+data/liver_systemic/*
+!data/liver_systemic/*.in
+!data/liver_systemic/README.md
+!data/liver_systemic/LICENSE-Z-ANATOMY.txt
+!data/liver_systemic/normal_pressure/
+!data/liver_systemic/severe_hypertension/
+data/liver_systemic/*/*
+!data/liver_systemic/*/*.in
 !data/vascularization/
 data/vascularization/*
 !data/vascularization/*.in

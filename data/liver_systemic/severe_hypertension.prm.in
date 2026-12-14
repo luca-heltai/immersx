@@ -1,0 +1,11 @@
+# Signed Z-Anatomy proper hepatic artery flow and cranial IVC pressure, in SI.
+# Select an IDA interval inside the native [0.0, 11.636] s history.
+subsection MetricFlowSystem<1, 3>
+  set Inflow CSV file = @TEST_DATA_DIR@/liver_systemic/severe_hypertension/inflow.csv
+  set Inflow CSV period = 0
+end
+subsection MetricFlowX coupling
+  subsection Archived network
+    set Venous pressure CSV file = @TEST_DATA_DIR@/liver_systemic/severe_hypertension/venous.csv
+  end
+end

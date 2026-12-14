@@ -10,7 +10,6 @@ The reproducibility snapshot's `download_case11.py` retrieves all 11 original VT
 
 ```text
 assets/
-  inputs/inlet_ha.csv
   meshes/small.msh
   meshes/medium.msh
   network/manifest
@@ -53,7 +52,7 @@ python3 check_coverage.py generation-dense-4804-no-geometry-distinct
 python3 prepare_parameters.py
 ```
 
-Place the prepared `meshes/`, `network/` and `inputs/inlet_ha.csv` under the `assets/` layout above, or edit a private parameter copy to point to their actual paths. The build expands `@TEST_DATA_DIR@` and `@TEST_OUTPUT_DIR@` in the checked-in `.prm.in` templates.
+Place the prepared `meshes/` and `network/` under the `assets/` layout above, or edit a private parameter copy to point to their actual paths. Current boundary inputs come from the generated Z-Anatomy CSVs described below; the snapshot's legacy `inputs/inlet_ha.csv` is no longer read. The build expands `@TEST_DATA_DIR@` and `@TEST_OUTPUT_DIR@` in the checked-in `.prm.in` templates.
 
 ## Anatomy and model assumptions
 
@@ -67,7 +66,7 @@ The accepted dense graph has 4,804 HA/PV/HV terminal triplets and 30,011 physica
 | medium | 4.5 mm | 71,272 | 1.38616 L |
 | large | 1.8 mm | 1,052,000 | 1.38826 L |
 
-The legacy small and medium parameter templates use a hydraulic reference flow of `2e-9 m^3/s` (0.12 mL/min), with portal fraction 0.6957693362. These are demonstrative model values, not patient calibration, and are not the inlet conditions for the full MOX/ADAVN v3 runs below. The legacy arterial input is rescaled from the MOX tutorial signal to this target. Mechanical material properties and exterior Robin support are also modeling assumptions.
+The historical small and medium profiles used a hydraulic reference flow of `2e-9 m^3/s` (0.12 mL/min), with portal fraction 0.6957693362. These are demonstrative model values, not patient calibration, and are not the inlet conditions for the full MOX/systemic v3 runs below. Their legacy arterial input was rescaled from the MOX tutorial signal to this target. Current parameter templates use the unscaled Z-Anatomy vessel traces. Mechanical material properties and exterior Robin support are also modeling assumptions.
 
 The effective lift scale is the local reference radius `sqrt(A0/pi)`, derived from the archived physical radii and taper and frozen in time. Although the parameter template contains `MetricFlowX vessel wall lift/Thickness = .001`, the application explicitly passes that local radius to `lift`; the configured 1 mm value does not define the effective lift thickness for this coupled case.
 
@@ -139,12 +138,43 @@ this setting to `flux` stopped the growing terminal circulation while keeping
 HLL unchanged. This result is specific to that reproducer and does not validate
 a complete case11 trajectory.
 
-## Full MOX/ADAVN v3 configuration
+## Z-Anatomy boundary inputs
 
-The full-data comparison uses the paired MOX/ADAVN v3 input series rather than
+All checked-in IRCAD11 profiles now read the signed flow at proper hepatic
+artery vessel 94 and static pressure at cranial IVC vessel 7298 (vertex 6810)
+from the [Z-Anatomy liver release](https://github.com/luca-heltai/immersx/releases/tag/z-anatomy-liver-v1).
+CMake generates both CSVs under `<build>/data/liver_systemic/normal_pressure/`.
+The common deck includes `<build>/data/liver_systemic/normal_pressure.prm`;
+the default run interval stays 7.2–8 s. Neither trace is rescaled or clipped.
+The time-dependent caval pressure replaces the old constant reservoir; the
+portal reservoir remains 8 mmHg. Wall reference pressures and saved network
+resistances are unchanged model parameters.
+
+The severe traces are generated under
+`<build>/data/liver_systemic/severe_hypertension/`. To select them, include
+`<build>/data/liver_systemic/severe_hypertension.prm` after the generated case
+deck in a private parameter file. Select an IDA interval within 0–11.636 s;
+the last recorded beat spans 10.9090909091–11.636 s. For a full-history run,
+start at zero and adapt the tolerance-ramp times to that interval. The
+normotensive history has 801 samples and the severe history 1,165. The source
+hashes and attribution are in [input provenance](https://github.com/luca-heltai/immersx/blob/master/data/liver_systemic/README.md).
+The archived results below used the earlier terminal sums and have not been
+recomputed with the new boundary conditions.
+
+Signed MOX aortic-valve flow drives the
+[Z-Anatomy systemic circulation](https://luca-heltai.github.io/metric-flow-x/tutorials/z_anatomy_systemic.html).
+Its geometry derives from [Z-Anatomy](https://github.com/Z-Anatomy/Models-of-human-anatomy/blob/44ccea2c004249e4c62f160c5d2eb88eb31d5f88/License.txt)
+(CC BY-SA 4.0), itself derived from
+[BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html)
+(The Database Center for Life Science, CC BY-SA 2.1 Japan). The IRCAD11 organ
+anatomy retains its own provenance.
+
+## Historical full MOX/systemic v3 configuration
+
+The full-data comparison uses the paired MOX/systemic v3 input series rather than
 one representative beat: the normal series contains 801 samples over 10 beats
 from 0 to 8 s; the hypertensive series contains 1,165 samples over 16 beats
-from 0 to 11.636 s. The inlet combines ADAVN hepatic-artery terminals 900, 901,
+from 0 to 11.636 s. The inlet combines systemic hepatic-artery terminals 900, 901,
 and 903–908; cystic terminal 902 is excluded. Across the supplied traces, the
 normal hepatic-artery flow has a mean/peak of 329.81/778.41 mL/min and the
 hypertensive flow has a mean/peak of 325.73/731.67 mL/min. Trapezoidal time
@@ -242,7 +272,7 @@ tolerances. Both runs write flow output every 0.018181818 s. The final
 single-cycle windows are 7.2–8.0 s and 10.909091–11.636 s, respectively.
 
 
-## Full v3 run results
+## Historical full v3 run results
 
 The earlier #531 hypertensive full-history baseline completed from 0 to
 11.636 s with 32 MPI ranks. IDA accepted 4,316 steps, set up the Jacobian 313
