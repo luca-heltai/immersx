@@ -40,9 +40,6 @@
   },
   "harness_sha": "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc",
   "schema_version": 1,
-  "selected": [
-    "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc",
-    "c398cea88967c73196f3bfead1f838a861597601"
-  ],
+  "selected": [],
   "source_sha": "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc"
 }
