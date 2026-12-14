@@ -61,7 +61,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     for filename, data in histories.items():
-        (output / filename).write_text(data, encoding="ascii", newline="\n")
+        (output / filename).write_bytes(data.encode("ascii"))
     deck = (template.replace("@ASSETS@", str(assets))
             .replace("@NETWORK@", str(network))
             .replace("@INFLOW@", str(output / "inflow.csv"))
