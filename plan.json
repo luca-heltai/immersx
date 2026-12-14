@@ -14,7 +14,13 @@
     "ada641a7e0d1628e472831b2f6e7a28c4b5811e1",
     "16ddc2cb95b3ec07b9ffea9dfea1a2fbce5c7d74",
     "bea88ab97c60d6b31fb403a459d6523c67808c8b",
-    "90cbece57b2ce80e7697984106ac18b2a86da3b1"
+    "90cbece57b2ce80e7697984106ac18b2a86da3b1",
+    "e8d042c6b5ede1e20cbc92d6e22c645e8e09e76a",
+    "ee3e4c6b81664c589916e6b6da9b077ec5efb2c4",
+    "c736482ccfd37567eacd2f427584f4b3f92d466b",
+    "f5e43f803037acb0a98dd711d7f36ee8f29de6e5",
+    "bd7fe1bb3c2bdb85a9cb867ac0766fa69b72b5b3",
+    "4210ed33dd80908922a3a4ea0e463619215bb8d7"
   ],
   "configuration": {
     "build_type": "Release",
@@ -28,17 +34,15 @@
     "repetitions": 9,
     "timing_contract": "source-isolated; absent timing_scope is legacy-unspecified"
   },
-  "harness_sha": "90cbece57b2ce80e7697984106ac18b2a86da3b1",
+  "harness_sha": "4210ed33dd80908922a3a4ea0e463619215bb8d7",
   "schema_version": 1,
   "selected": [
-    "90cbece57b2ce80e7697984106ac18b2a86da3b1",
-    "e08c506989943e306074270fa0697ca6bf50c578",
-    "c79725da6315224b14dbb3488f1b3ab2a98f49b9",
-    "f728a2174efb186b8f8db592c460dec42aa3e21d",
-    "3d995946f5cb5e94f19e64b0f018682503be1571",
-    "ada641a7e0d1628e472831b2f6e7a28c4b5811e1",
-    "16ddc2cb95b3ec07b9ffea9dfea1a2fbce5c7d74",
-    "bea88ab97c60d6b31fb403a459d6523c67808c8b"
+    "4210ed33dd80908922a3a4ea0e463619215bb8d7",
+    "e8d042c6b5ede1e20cbc92d6e22c645e8e09e76a",
+    "ee3e4c6b81664c589916e6b6da9b077ec5efb2c4",
+    "c736482ccfd37567eacd2f427584f4b3f92d466b",
+    "f5e43f803037acb0a98dd711d7f36ee8f29de6e5",
+    "bd7fe1bb3c2bdb85a9cb867ac0766fa69b72b5b3"
   ],
-  "source_sha": "90cbece57b2ce80e7697984106ac18b2a86da3b1"
+  "source_sha": "4210ed33dd80908922a3a4ea0e463619215bb8d7"
 }
