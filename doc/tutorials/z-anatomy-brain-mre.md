@@ -39,6 +39,25 @@ series. Use the same time and colour ranges when comparing the two openings.
 
 ![CORAL MRE brain and coronal section coloured by displacement magnitude](assets/z-anatomy-brain-mre/mre-section.webp)
 
+## Replay the clipped brain and vascular network
+
+This panel from the normotensive Virtual Human replay clips the tissue above
+55% of its reference height and displays the full arterial and venous network.
+Vessel colours show pressure and tissue colours show displacement magnitude.
+The replay magnifies the motion of the tissue and vessels by 60×. The clipping
+plane is a display setting for the normotensive case. The superior-opening
+simulation is described separately below.
+
+```{raw} html
+<video controls playsinline preload="metadata" width="640"
+       style="max-width: 100%; height: auto;"
+       aria-label="Normotensive MRE brain with clipped tissue and the exposed vascular network">
+  <source src="https://github.com/luca-heltai/immersx/releases/download/z-anatomy-brain-mre-v1/z-anatomy-brain-mre-vascular-clip.mp4" type="video/mp4">
+</video>
+```
+
+[Download the MP4](https://github.com/luca-heltai/immersx/releases/download/z-anatomy-brain-mre-v1/z-anatomy-brain-mre-vascular-clip.mp4)
+
 ## From the pilot to the coupled brain
 
 1. Reconstruct the regional anatomy from the atlas surfaces, repair and
