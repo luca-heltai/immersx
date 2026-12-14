@@ -66,8 +66,6 @@ subsection MetricFlowSystem<1, 3>
   set Outlet boundary condition type = RCR
   # Archive input bypasses the VTK reader; this file is intentionally absent.
   set Vtk file path for mesh input = @TEST_DATA_DIR@/liver_icar/assets/unused.vtk
-  set Inflow CSV file = @TEST_DATA_DIR@/liver_icar/assets/inputs/inlet_ha.csv
-  set Inflow CSV period = 0
   set Initial state source = rest
   set Wall model = Square root
   set Use componentwise absolute tolerances = true
@@ -143,3 +141,5 @@ subsection Vascularization
     set Upper length factor = 2
   end
 end
+
+include @TEST_DATA_DIR@/liver_systemic/normal_pressure.prm

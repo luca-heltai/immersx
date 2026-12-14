@@ -1,0 +1,45 @@
+{
+  "source_archive_url": "https://github.com/luca-heltai/immersx/releases/download/z-anatomy-liver-v1/z-anatomy-liver-v1.zip",
+  "source_archive_sha256": "23b31d320e4dfbe88125c340114e59264a1bdd054905d3be4ae745bc11e179e6",
+  "systemic_tutorial_url": "https://luca-heltai.github.io/metric-flow-x/tutorials/z_anatomy_systemic.html",
+  "flow": {
+    "vessel_id": 94,
+    "quantity": "signed Q=A*u at the proper hepatic artery",
+    "unit": "m^3/s"
+  },
+  "pressure": {
+    "vessel_id": 7298,
+    "vertex_id": 6810,
+    "quantity": "static pressure at the cranial IVC hepatic confluence",
+    "unit": "Pa"
+  },
+  "transformations": "None. Native two-column CSV files copied byte for byte; no rescaling, sign change, clipping, phase shift or periodic extension.",
+  "cases": {
+    "normal_pressure": {
+      "samples": 801,
+      "window_s": [
+        0.0,
+        8.0
+      ],
+      "native_input_sha256": {
+        "inflow.csv": "072803208c2a34142d44a09e9bcd450030d7e5ecf4c3985336ea3dae0c390e11",
+        "venous.csv": "2bb1b85b7240b36c12124bb8761a2795faf929245abe0e43b76712d80b1b6b48"
+      },
+      "extracted_ports_sha256": "b0d8b96c20a838ccb347b6b9f7c118a23f981328f4c6d830f7784876a6457834",
+      "systemic_pvd_sha256": "18345fe3ba939e82b03d3633669df1e03579bfd506fc0519bd0128c25faef450"
+    },
+    "severe_hypertension": {
+      "samples": 1165,
+      "window_s": [
+        0.0,
+        11.636
+      ],
+      "native_input_sha256": {
+        "inflow.csv": "ac8ebc42b887f09f6d2dd577a97dd0283d935b9757fba134aa376b0427db3a30",
+        "venous.csv": "deff9607efa03adbc14ec6e477052c898ffcfbf278b916a665dbe089c418d495"
+      },
+      "extracted_ports_sha256": "7412fb794ba32ea5da089c2d21d2c97b47dca5f17d9274f4e02b3a1b393c201a",
+      "systemic_pvd_sha256": "50f10dade59452ef8abc61b906dd800e677b24527f080b230b3f661f29ec8c30"
+    }
+  }
+}

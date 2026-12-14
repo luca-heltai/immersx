@@ -21,6 +21,10 @@ PROFILES = {
     'medium': ('medium', 8, .002, .002),
     'large': ('large', 112, .002, .002),
 }
+DRIVING_WINDOWS = {
+    'normal_pressure': (7.2, 8.),
+    'severe_hypertension': (120. / 11., 11.636),
+}
 AUDITED_DURATIONS = {
     'tiny': .002, 'small': .002, 'medium': .02, 'large': .002,
 }
@@ -47,20 +51,20 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def check_inflow(path, initial, final):
+def check_series(path, column, initial, final):
     previous = None
     times = []
     with path.open(newline='') as stream:
         for row in csv.DictReader(stream):
-            time, flow = float(row['time_s']), float(row['flow_m3_s'])
-            if not math.isfinite(time) or not math.isfinite(flow):
-                raise ValueError('The inflow CSV contains nonfinite data')
+            time, value = float(row['time_s']), float(row[column])
+            if not math.isfinite(time) or not math.isfinite(value):
+                raise ValueError(f'The {path.name} CSV contains nonfinite data')
             if previous is not None and time <= previous:
-                raise ValueError('The inflow CSV times must increase strictly')
+                raise ValueError(f'The {path.name} CSV times must increase strictly')
             previous = time
             times.append(time)
     if len(times) < 2 or times[0] > initial or times[-1] < final:
-        raise ValueError('The inflow CSV does not cover the requested interval')
+        raise ValueError(f'The {path.name} CSV does not cover the requested interval')
 
 
 def render(text, tokens, assets, profile, output, build):
@@ -80,9 +84,12 @@ def main():
     parser.add_argument('--output', type=Path, required=True,
                         help='New run directory; existing directories are refused')
     parser.add_argument('--profile', choices=PROFILES, default='tiny')
+    parser.add_argument('--driving-case', choices=DRIVING_WINDOWS,
+                        default='normal_pressure',
+                        help='Z-Anatomy systemic history; use its final recorded beat')
     parser.add_argument('--duration', type=float,
-                        help=('Seconds after 7.2 s, up to 0.8; defaults: '
-                              'tiny/small 0.8, medium/large 0.002'))
+                        help=('Seconds from the final beat start, within the native history; '
+                              'defaults: tiny/small one beat, medium/large 0.002'))
     parser.add_argument('--output-period', type=float,
                         help=('Output interval in seconds; defaults: '
                               'tiny/small 0.01, medium/large 0.002'))
@@ -98,16 +105,20 @@ def main():
     try:
         (mesh, default_ranks, default_duration,
          default_period) = PROFILES[args.profile]
+        initial, horizon = DRIVING_WINDOWS[args.driving_case]
+        available_duration = horizon - initial
         duration = (args.duration if args.duration is not None
-                    else default_duration)
-        if not math.isfinite(duration) or not 0 < duration <= .8:
-            raise ValueError('--duration must be finite and in (0, 0.8]')
+                    else min(default_duration, available_duration))
+        if (not math.isfinite(duration) or duration <= 0 or
+                (duration > available_duration and not math.isclose(
+                    duration, available_duration, rel_tol=0., abs_tol=1e-12))):
+            raise ValueError('--duration must be finite, positive and within the native history')
         requested_period = (args.output_period if args.output_period is not None
                             else default_period)
         if not math.isfinite(requested_period) or requested_period <= 0:
             raise ValueError('--output-period must be finite and positive')
         output_period = min(requested_period, duration)
-        initial, final = 7.2, min(8., 7.2 + duration)
+        final = min(horizon, initial + duration)
         if final <= initial:
             raise ValueError('--duration cannot advance the start time')
         if initial + output_period <= initial:
@@ -125,14 +136,24 @@ def main():
         ranks = args.ranks if args.ranks is not None else default_ranks
         if ranks < 1:
             raise ValueError('Ranks must be positive')
-        inputs = [assets / f'meshes/{mesh}.msh', assets / 'inputs/inlet_ha.csv',
-                  assets / 'network/manifest']
-        for path in inputs:
+        systemic = build / 'data/liver_systemic'
+        driving = systemic / args.driving_case
+        driving_inputs = [driving / 'inflow.csv', driving / 'venous.csv',
+                          systemic / (args.driving_case + '.prm'),
+                          systemic / 'provenance.json']
+        inputs = [assets / f'meshes/{mesh}.msh', assets / 'network/manifest']
+        for path in inputs + driving_inputs:
             if not path.is_file():
                 raise ValueError(f'Missing asset: {path}')
         inputs.extend(sorted(path for path in (assets / 'network').iterdir()
                              if path.is_file() and path.name != 'manifest'))
-        check_inflow(assets / 'inputs/inlet_ha.csv', initial, final)
+        check_series(driving / 'inflow.csv', 'flow_m3_s', initial, final)
+        check_series(driving / 'venous.csv', 'pressure_Pa', initial, final)
+        provenance = json.loads((systemic / 'provenance.json').read_text())
+        expected = provenance['cases'][args.driving_case]['native_input_sha256']
+        for name in ('inflow.csv', 'venous.csv'):
+            if sha256(driving / name) != expected[name]:
+                raise ValueError(f'The {name} CSV does not match the Z-Anatomy provenance')
         executable = build / 'metric_flow_x_elastodynamics'
         if not executable.is_file() and (build / (executable.name + '_debug')).is_file():
             executable = build / (executable.name + '_debug')
@@ -150,6 +171,9 @@ def main():
                   '@TEST_OUTPUT_DIR@': build / 'test_output'}
         common = render((templates / 'common.prm.in').read_text(), tokens,
                         assets, args.profile, output, build)
+        common = common.replace(
+            'include ' + str(systemic / 'normal_pressure.prm'),
+            (systemic / (args.driving_case + '.prm')).read_text().rstrip())
         lines = []
         for line in common.splitlines():
             match = re.fullmatch(r'(\s*set ([^=]+?)\s*=\s*)([^#]+)', line)
@@ -157,6 +181,8 @@ def main():
                 key, value = match[2].strip(), match[3].strip()
                 if key in TOLERANCE_KEYS:
                     line = match[1] + format(float(value) * args.tolerance_scale, '.17g')
+                elif key == 'Initial time':
+                    line = match[1] + format(initial, '.17g')
                 elif key == 'Final time':
                     line = match[1] + format(final, '.17g')
                 elif key == 'Time interval between each output':
@@ -180,6 +206,8 @@ def main():
         (output / 'parameters.prm').write_text(parameters)
         audited_duration = AUDITED_DURATIONS[args.profile]
         metadata = {'profile': args.profile, 'ranks': ranks,
+                    'driving_case': args.driving_case,
+                    'driving_provenance': provenance,
                     'duration_s': duration, 'output_period_s': output_period,
                     'requested_output_period_s': requested_period,
                     'current_runtime_audited_duration_s': audited_duration,
@@ -191,12 +219,16 @@ def main():
                       args.profile in ('medium', 'large') and
                       duration > audited_duration),
                     'validation_scope': (
-                      f'The recorded b4d85cb6 audit covers {audited_duration:g} s '
+                      f'The historical b4d85cb6 audit covers {audited_duration:g} s '
                       f'for {args.profile}: {AUDITED_CONFIGURATIONS[args.profile]}. '
                       'The small 0.8 s reference uses the earlier a92bee56 runtime. '
-                      'Every new run needs its own audits; startup and conservation '
+                      'These audits used earlier terminal-sum inputs, not the current '
+                      'Z-Anatomy vessel probes. Every new run needs its own audits; startup and conservation '
                       'checks do not establish physiological validation.'),
                     'sha256': {str(path.relative_to(assets)): sha256(path) for path in inputs}}
+        metadata['sha256'].update({
+            'systemic/' + str(path.relative_to(systemic)): sha256(path)
+            for path in driving_inputs})
         metadata['sha256']['common.prm'] = sha256(output / 'common.prm')
         metadata['sha256']['parameters.prm'] = sha256(output / 'parameters.prm')
         manifest = output / 'run.json'

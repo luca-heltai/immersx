@@ -31,7 +31,9 @@ continues to use UMFPACK.
 
 The [scaling research release](https://github.com/luca-heltai/immersx/releases/tag/liver-icar-scaling-2026-11-06)
 contains the generated tissue meshes, physical network archive, inlet data,
-parameters, scalar results and provenance. Its self-contained input archive is
+parameters, scalar results and provenance. Current runs replace its boundary
+inputs with the checked-in Z-Anatomy vessel traces; the saved release results
+retain their original terminal-sum inputs. Its self-contained input archive is
 `liver-icar-inputs.tar.gz`. The separate
 [baseline release](https://github.com/luca-heltai/immersx/releases/tag/liver-icar-start-2026-11-05)
 retains the earlier complete small-case interval and its original report. The
@@ -68,7 +70,6 @@ assets/
   meshes/large.msh
   network/manifest
   network/part-*.txt
-  inputs/inlet_ha.csv
   inputs/liver.stl
   inputs/arterial.vtk
   inputs/venous.vtk
@@ -101,7 +102,7 @@ checks CSV time coverage and records input/parameter hashes. Results go to
 | `medium` | P2 / DG1 / DG1 | 992,584 | Iterative, 8 | 2 ms / 2 ms |
 | `large` | P2 / DG1 / DG1 | 10,207,700 | Iterative, 112 | 2 ms / 2 ms |
 
-All runs start at 7.2 s. Medium and large default to short startup checks;
+Normotensive runs start at 7.2 s. Medium and large default to short startup checks;
 consistent initialization can still be expensive. The recorded medium
 2 ms and 20 ms runs took 703.78 s and 6056.93 s respectively on eight ranks.
 These are observed wall times, not a performance guarantee.
@@ -114,6 +115,16 @@ Both increments must advance the start time in floating-point arithmetic.
 For example, `--profile large --duration .8 --output-period .01` requests
 81 saved times over 7.2–8 s. A full medium or large beat has not been validated.
 The inlet is neither repeated nor extrapolated.
+
+The runner defaults to `--driving-case normal_pressure`. Use
+`--driving-case severe_hypertension` for the severe systemic donor: its final
+recorded beat begins at 10.9090909091 s and ends at 11.636 s. Tiny and small
+then default to that clipped beat; medium and large still default to 2 ms.
+An explicit duration must fit within the selected history. Both boundary
+CSVs and their provenance come from `<build>/data/liver_systemic/`, generated
+by CMake from the checked-in templates. The runner checks their hashes and
+time coverage and records both in `run.json`. The old asset-bundle
+`inputs/inlet_ha.csv` is no longer read.
 
 `run.json` records the requested/effective period and
 `current_runtime_audited_duration_s`. Its `validation_scope` identifies the
@@ -200,12 +211,34 @@ The closure is a reduced hydraulic connection, consistent with the purpose
 of lumped hepatic models; it is not a resolved capillary bed.[^7]
 The archive importer rejects unconnected tissue leaves.
 
-## MOX input and hydraulic boundaries
+## Z-Anatomy input and hydraulic boundaries
 
-The upstream source is the physiological version-3 MOX-driven full ADAVN
-run, using MetricFlowX revision
-`9e013df07eeaa585bd140bbd629bfbf4d9a5bee4`. The ADAVN anatomy, terminal
-mapping, MOX input and comparison campaign have separate provenance.[^2][^3][^5][^6]
+The runnable parameter templates now prescribe signed proper hepatic artery
+flow from Z-Anatomy systemic vessel 94 and time-dependent cranial IVC pressure
+from vessel 7298 (vertex 6810). Both the normotensive and severe hypertensive
+histories are copied without transformation from the
+[Z-Anatomy liver release](https://github.com/luca-heltai/immersx/releases/tag/z-anatomy-liver-v1).
+The normotensive history contains 801 samples over 0–8 s; the severe history
+contains 1,165 samples over 0–11.636 s. Negative arterial flow is retained.
+The portal reservoir remains an assumed 8 mmHg (1066.57909932 Pa).
+The native wall reference pressures and archived bed resistances retain their
+model values; changing the driving traces does not recalibrate the network.
+See [input provenance](https://github.com/luca-heltai/immersx/blob/master/data/liver_systemic/README.md) for hashes and credits.
+The historical solver and conservation results below have not been recomputed
+with these boundary conditions.
+
+Signed MOX aortic-valve flow drives the systemic model.[^3][^5] Its geometry
+is derived from Z-Anatomy and BodyParts3D (The Database Center for Life
+Science, CC BY-SA 2.1 Japan); the adapted Z-Anatomy geometry is distributed
+under CC BY-SA 4.0.[^2] The IRCAD organ geometry retains its separate
+attribution and licence.[^1]
+
+### Historical terminal-sum inputs
+
+The archived input is the physiological version-3 MOX-driven systemic run,
+using MetricFlowX revision `9e013df07eeaa585bd140bbd629bfbf4d9a5bee4`.
+The MOX input and comparison campaign have separate provenance.[^5][^6]
+These terminal sums differ from the current single-vessel probes.[^3]
 
 The HA inlet sums eight liver `ORG11` terminals: 900, 901, 903, 904, 905, 906,
 907 and 908. Terminal 902 is the cystic artery and is excluded. Negating
@@ -680,9 +713,9 @@ have degree three and generated provenance, as do their incident edges. There
 are no unused tissue leaves. The minimum physical branch length is 10.028 mm;
 the independent sampled wall margin is at least 5.769 mm.
 
-Retain the exact `inputs/inlet_ha.csv` and its source extraction manifest from
-the release. The coupled importer redistributes and rediscretizes this same
-physical network against each chosen background; it does not regrow it.
+Retain the original release input and extraction manifest when reproducing
+historical results. Current runs use the generated Z-Anatomy boundary CSVs.
+The coupled importer redistributes and rediscretizes this same physical network against each chosen background; it does not regrow it.
 
 ## Limits and next refinement
 
@@ -711,14 +744,15 @@ The reports retain the precise source checkpoints and raw numerical evidence.
     database*. IRCAD technical report, 2010.
     [Official 3D-IRCADb-01 dataset, case table and attribution](https://www.ircad.fr/research-and-development/data-sets/liver-segmentation-3d-ircadb-01/).
 
-[^2]: Müller LO, Watanabe SM, Toro EF, Feijóo RA, Blanco PJ. *An anatomically
-    detailed arterial-venous network model. Cerebral and coronary circulation*.
-    Frontiers in Physiology 14, 1162391, 2023.
-    [DOI: 10.3389/fphys.2023.1162391](https://doi.org/10.3389/fphys.2023.1162391).
+[^2]: Z-Anatomy. *The libre 3D atlas of anatomy*, derived from BodyParts3D.
+    [Atlas and credits](https://github.com/Z-Anatomy/Models-of-human-anatomy/blob/44ccea2c004249e4c62f160c5d2eb88eb31d5f88/License.txt),
+    [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html),
+    [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-[^3]: MetricFlowX. *Full ADAVN tutorial* and *Outputs*, source revision
-    `9e013df07eeaa585bd140bbd629bfbf4d9a5bee4`.
-    [Tutorial and source mapping](https://github.com/luca-heltai/metric-flow-x/blob/9e013df07eeaa585bd140bbd629bfbf4d9a5bee4/tutorials/05_adavn_full/README.md),
+[^3]: MetricFlowX. *Extended Z-Anatomy systemic circulation at normal pressure*.
+    [Systemic inputs, downstream probes and archived provenance](https://luca-heltai.github.io/metric-flow-x/tutorials/z_anatomy_systemic.html).
+    The archived version-3 terminal series used source revision
+    `9e013df07eeaa585bd140bbd629bfbf4d9a5bee4`;
     [terminal output contract](https://github.com/luca-heltai/metric-flow-x/blob/9e013df07eeaa585bd140bbd629bfbf4d9a5bee4/doc/outputs.md).
 
 [^4]: ImmersX. *MetricFlowX–elastodynamics application*, reviewed revision
