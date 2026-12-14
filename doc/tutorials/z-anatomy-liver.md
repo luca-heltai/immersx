@@ -17,9 +17,9 @@ Download the [ZIP archive](https://github.com/luca-heltai/immersx/releases/downl
 sh tutorials/z_anatomy_liver/download.sh /path/to/working-directory
 ```
 
-The downloader checks the archive's SHA-256 before extraction. It unpacks
-the mesh, the network, the ready-to-use parameter files and boundary tables,
-and the ParaView replays.
+The script downloads and extracts the ZIP. Each case already includes its
+parameter files and boundary CSVs. The archive also includes the mesh, network
+and ParaView replays.
 
 In ParaView, use **File → Load State** to open
 `z-anatomy-liver-v1/replay/normal_pressure/replay.pvsm`. When ParaView asks for
@@ -95,8 +95,8 @@ audit contains the signed values and precise integration windows.
 ## Inspect the ready-to-use solver inputs
 
 The ZIP includes a `parameters.prm` and `parse.prm` in each case directory.
-The solver's two-column `inflow.csv` and `venous.csv` files are already
-materialized from the single `driving.csv` in the archive root.
+Each case also includes the solver's two-column `inflow.csv` and `venous.csv`
+files. The archive root contains the source `driving.csv` table.
 Run from the chosen case directory so the deck can resolve the shared mesh
 and network. The parse-only deck checks parameters without integrating.
 
