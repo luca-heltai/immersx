@@ -41,7 +41,7 @@ signed aortic-valve flow from the respective MOX cardiac solution. The organ
 reads the following columns in `driving.csv`. MetricFlowX documents the detailed
 normotensive fit and the downstream probes used to extract these inputs.
 The ZIP contains both donor traces, including the severe fit.
-[MetricFlowX systemic circulation tutorial](https://luca-heltai.github.io/metric-flow-x/tutorials/z-anatomy-systemic.html)
+[MetricFlowX systemic circulation tutorial](https://luca-heltai.github.io/metric-flow-x/tutorials/z_anatomy_systemic.html)
 
 | Column | Meaning |
 | --- | --- |
