@@ -22,7 +22,9 @@
     "bd7fe1bb3c2bdb85a9cb867ac0766fa69b72b5b3",
     "4210ed33dd80908922a3a4ea0e463619215bb8d7",
     "d70872148f8860e249422021e2763f4841ab30e0",
-    "ac29b722d662078678be852d5e614f692b448f11"
+    "ac29b722d662078678be852d5e614f692b448f11",
+    "c398cea88967c73196f3bfead1f838a861597601",
+    "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc"
   ],
   "configuration": {
     "build_type": "Release",
@@ -36,11 +38,11 @@
     "repetitions": 9,
     "timing_contract": "source-isolated; absent timing_scope is legacy-unspecified"
   },
-  "harness_sha": "ac29b722d662078678be852d5e614f692b448f11",
+  "harness_sha": "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc",
   "schema_version": 1,
   "selected": [
-    "ac29b722d662078678be852d5e614f692b448f11",
-    "d70872148f8860e249422021e2763f4841ab30e0"
+    "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc",
+    "c398cea88967c73196f3bfead1f838a861597601"
   ],
-  "source_sha": "ac29b722d662078678be852d5e614f692b448f11"
+  "source_sha": "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc"
 }
