@@ -1,0 +1,93 @@
+{
+  "normal_pressure": {
+    "archived_deck_sha256": "5afa815e43c52a58fdbbe047ebe113d9da0b959e7973d727476a42ecb691baff",
+    "extracted_ports_sha256": "b0d8b96c20a838ccb347b6b9f7c118a23f981328f4c6d830f7784876a6457834",
+    "mesh_sha256": "c03705dabb06d4cb313e5c81d606d8f269a0150b5db57e5f7a25b048305ade90",
+    "native_input_sha256": {
+      "inflow.csv": "072803208c2a34142d44a09e9bcd450030d7e5ecf4c3985336ea3dae0c390e11",
+      "venous.csv": "2bb1b85b7240b36c12124bb8761a2795faf929245abe0e43b76712d80b1b6b48"
+    },
+    "network_manifest_sha256": "fbdf5e829598441ca1a7b9eebed416887a8fcdd8b1e07de93546ae04f7f6097f",
+    "projection_max_abs_errors": {
+      "inflow_m3_s": 0,
+      "venous_pressure_Pa": 0
+    },
+    "replay": {
+      "native_end_s": 8.0,
+      "native_frame_count": 1602,
+      "published_timestamps_s": [
+        0.0,
+        3.999999999999937,
+        7.199999999999869,
+        7.299999999999867,
+        7.3999999999998645,
+        7.499999999999862,
+        7.59999999999986,
+        7.699999999999858,
+        7.799999999999856,
+        7.899999999999854,
+        8.0
+      ],
+      "reference_pvd_sha256": {
+        "flow": "fa1ae53d928e4ee6f404e022bca983345b70369b0598c44bdaf46b8d7e1aa710",
+        "pressure_jump": "b8b5b1037e2522389c9bee23f4e250b39d5ac7045b1d111fe4aa38e777466bc3",
+        "solid": "eae3250a2d3d41e03dbf4dbe1f494af505b7cf0a2b116e53caecc40647afaa7d"
+      }
+    },
+    "samples": 801,
+    "systemic_network": "detailed",
+    "systemic_pvd_sha256": "18345fe3ba939e82b03d3633669df1e03579bfd506fc0519bd0128c25faef450",
+    "window_s": [
+      0.0,
+      8.0
+    ]
+  },
+  "severe_hypertension": {
+    "archived_deck_sha256": "31638a9b96f9856ae982724ce7eeab39173a0845be1df958326bf9b3aa954724",
+    "conservative_junction_flux": {
+      "patch_sha256": "e214b11e71c315286d034632ee2b8c91081b114c7d4167828f4de3ba5e238c5f",
+      "patched_source_sha256": "84f6a59a524b98a824e7be679c8df86529eae686ffab3da5f2acb0e3d15e845e",
+      "reference_source_sha256": "68216cd54c01e133fbac9c71bb855406a4d4d450ef968d6f86aa7d4c1bad1c9d"
+    },
+    "extracted_ports_sha256": "7412fb794ba32ea5da089c2d21d2c97b47dca5f17d9274f4e02b3a1b393c201a",
+    "mesh_sha256": "c03705dabb06d4cb313e5c81d606d8f269a0150b5db57e5f7a25b048305ade90",
+    "native_input_sha256": {
+      "inflow.csv": "ac8ebc42b887f09f6d2dd577a97dd0283d935b9757fba134aa376b0427db3a30",
+      "venous.csv": "deff9607efa03adbc14ec6e477052c898ffcfbf278b916a665dbe089c418d495"
+    },
+    "network_manifest_sha256": "fbdf5e829598441ca1a7b9eebed416887a8fcdd8b1e07de93546ae04f7f6097f",
+    "projection_max_abs_errors": {
+      "inflow_m3_s": 0,
+      "venous_pressure_Pa": 0
+    },
+    "replay": {
+      "native_end_s": 11.636,
+      "native_frame_count": 2329,
+      "published_timestamps_s": [
+        0.0,
+        5.819999999999898,
+        10.910000000000306,
+        11.00000000000032,
+        11.090000000000334,
+        11.180000000000348,
+        11.270000000000362,
+        11.365000000000377,
+        11.45500000000039,
+        11.545000000000405,
+        11.636
+      ],
+      "reference_pvd_sha256": {
+        "flow": "5c2d2c50eb52391f38e5c73c405dfac0059c729bdb30db0c39784df6d8a7dd19",
+        "pressure_jump": "8628d819691602dcb03dcf5363ffffbc22fbc9681d2dc33a297bff32dab4b22d",
+        "solid": "46c618569cc97ff67b5cc2cf6a069147737dae2272e3760ca0407e2f0c0ba78e"
+      }
+    },
+    "samples": 1165,
+    "systemic_network": "detailed",
+    "systemic_pvd_sha256": "50f10dade59452ef8abc61b906dd800e677b24527f080b230b3f661f29ec8c30",
+    "window_s": [
+      0.0,
+      11.636
+    ]
+  }
+}

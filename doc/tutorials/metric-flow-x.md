@@ -9,6 +9,7 @@ coupling and its manufactured solution. See the
 :titlesonly:
 
 Elastostatic coupling walkthrough <metric-flow-x-elastostatic-onboarding>
+z-anatomy-liver
 metric-flow-x-elastostatic-coupling
 metric-flow-x-elastostatic-replay
 metric-flow-x-elastostatic-ircad11-small
