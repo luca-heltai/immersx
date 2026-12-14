@@ -95,9 +95,10 @@ same archived CCO network, regional material coefficients and compact
 normotensive waveform over 0.8 s. The experiment contains cardiac forcing
 only.
 
-The patch-average vertical peak-to-peak displacement in the archived pair
-was 6.2 µm intact and 7.8 µm open. The comparison films magnify displacement
-relative to the first saved frame by 280×. The detailed normotensive and
+The largest nodal vertical peak-to-peak displacement on the patch was
+6.2 µm intact and 7.8 µm open. Averaging the nodal peak-to-peak values
+over the patch gives 3.8 µm intact and 5.0 µm open. The comparison films
+magnify displacement relative to the first saved frame by 280×. The detailed normotensive and
 severe CORAL runs saved 161 and 147 states, with whole-brain maximum
 displacement magnitudes of 151 and 170 µm, respectively. These maxima
 measure a different quantity from the opening experiment. The detailed runs
