@@ -17,9 +17,9 @@ Download the [ZIP archive](https://github.com/luca-heltai/immersx/releases/downl
 sh tutorials/z_anatomy_brain_mre/download.sh /path/to/working-directory
 ```
 
-The downloader checks the archive's SHA-256 before extraction. It unpacks
-the mesh, the network, the ready-to-use parameter files and boundary tables,
-and the ParaView replays.
+The script downloads and extracts the ZIP. Each case already includes its
+parameter files and boundary CSVs. The archive also includes the mesh, network
+and ParaView replays.
 
 Use **File → Load State** in ParaView and open
 `z-anatomy-brain-mre-v1/replay/normal_pressure/replay.pvsm`. When ParaView
@@ -117,8 +117,8 @@ archived audit values and the original movie metadata.
 ## Inspect the ready-to-use solver inputs
 
 The ZIP includes a `parameters.prm` and `parse.prm` in each case directory.
-The solver's two-column `inflow.csv` and `venous.csv` files are already
-materialized from the single `driving.csv` in the archive root.
+Each case also includes the solver's two-column `inflow.csv` and `venous.csv`
+files. The archive root contains the source `driving.csv` table.
 Run from the chosen case directory so the deck can resolve the shared mesh
 and network. The parse-only deck checks parameters without integrating.
 
