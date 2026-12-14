@@ -76,7 +76,7 @@ reservoir reads external jugular pressure in Pa. Each selected systemic beat
 is shifted to local time zero. The MetricFlowX tutorial documents the detailed
 normotensive fit and the extraction of the M1 and jugular inputs. The ZIP also
 records the severe donor and the compact donor used for the craniotomy pair.
-[MetricFlowX systemic circulation tutorial](https://luca-heltai.github.io/metric-flow-x/tutorials/z-anatomy-systemic.html)
+[MetricFlowX systemic circulation tutorial](https://luca-heltai.github.io/metric-flow-x/tutorials/z_anatomy_systemic.html)
 
 | CSV profile | Systemic donor and window | M1 gain |
 | --- | --- | ---: |
