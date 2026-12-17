@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG CORAL_IMAGE=ghcr.io/2listic/coral:main
+ARG CORAL_IMAGE=ghcr.io/2listic/coral-cpp:main
 ARG METRIC_FLOW_X_IMAGE=ghcr.io/luca-heltai/metric-flow-x:main
 
 FROM ${METRIC_FLOW_X_IMAGE} AS metric-flow-x-sdk
@@ -65,17 +65,10 @@ ENV PATH="/opt/immersx/bin:/opt/metric-flow-x/bin:${PATH}" \
     OMP_NUM_THREADS=1 \
     OPENBLAS_NUM_THREADS=1
 
-RUN printf '%s\n' \
-      '#!/bin/sh' \
-      'export LD_LIBRARY_PATH=/opt/dealiix/coral/Release/lib/Release:/opt/metric-flow-x/lib:/opt/immersx/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}' \
-      'exec /opt/dealiix/coral/Release/bin/Release/coral "$@"' \
-      > /usr/local/bin/coral-release \
-    && printf '%s\n' \
-      '#!/bin/sh' \
-      'export LD_LIBRARY_PATH=/opt/dealiix/coral/Debug/lib/Debug:/opt/metric-flow-x/lib:/opt/immersx-debug/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}' \
-      'exec /opt/dealiix/coral/Debug/bin/Debug/coral "$@"' \
-      > /usr/local/bin/coral-debug \
-    && chmod +x /usr/local/bin/coral-release /usr/local/bin/coral-debug \
+COPY --chmod=755 scripts/container_coral.sh /usr/local/bin/coral-cpp-release
+RUN ln -s coral-cpp-release /usr/local/bin/coral-cpp-debug \
+    && ln -s coral-cpp-release /usr/local/bin/coral-release \
+    && ln -s coral-cpp-debug /usr/local/bin/coral-debug \
     && ldconfig && mkdir -p /work && chmod 1777 /work
 
 WORKDIR /work

@@ -42,7 +42,7 @@ All other executables are part of the normal application target set. The
 parameter-file command format.
 
 When Coral is installed, equivalent graph examples are installed under
-`share/immersx/coral/examples`. See the [Coral backend guide](../how-to/coral-backend)
+`share/immersx/coral/examples`. See the [coral-cpp backend guide](../how-to/coral-backend)
 for plugin selection, graph execution, and conditional coupled workflows.
 
 Every mesh must contain a single physical reference-cell type. Select either

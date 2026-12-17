@@ -46,7 +46,7 @@ jobs:
       - name: Checkout Coral
         uses: actions/checkout@v4
         with:
-          repository: 2listic/coral
+          repository: 2listic/coral-cpp
           ref: main
           path: coral-upstream
           submodules: recursive
@@ -148,7 +148,7 @@ jobs:
       - name: Checkout Coral
         uses: actions/checkout@v4
         with:
-          repository: 2listic/coral
+          repository: 2listic/coral-cpp
           ref: main
           path: coral-upstream
           submodules: recursive

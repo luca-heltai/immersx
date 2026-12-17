@@ -418,13 +418,13 @@ Do not place generated build products in the source tree.
 Each parallel worktree must have its own build directory. Sharing the ccache is
 fine; sharing a CMake build directory is not.
 
-### Coral and dealiiX-platform
+### Coral and the coral-cpp backend
 
-Coral plugin work requires an installed Coral package before ImmersX is
-configured. Coral contains the `entt` submodule, so check it out recursively:
+coral-cpp plugin work requires an installed coral-cpp package before ImmersX is
+configured. coral-cpp contains the `entt` submodule, so check it out recursively:
 
 ```bash
-git clone --recurse-submodules https://github.com/2listic/coral.git coral
+git clone --recurse-submodules https://github.com/2listic/coral-cpp.git coral
 ```
 
 The current remote `installable-plugin-sdk` branch predates the registry API
@@ -472,7 +472,7 @@ ctest --test-dir build-coral -R '^ImmersX\.Coral\.' \
   --output-on-failure
 ```
 
-The complete Coral workflow and dealiiX-platform instructions are documented
+The complete coral-cpp workflow and Coral editor instructions are documented
 in `doc/how-to/coral-backend.md` and `doc/dealiiX-platform/index.md`.
 
 ## 9. Test inputs and generated files
