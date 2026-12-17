@@ -1,25 +1,23 @@
 # coral-cpp backend
 
-ImmersX can build optional plugins for Coral, the graph runtime used by
-Coral. The coral-cpp backend is not required by the ordinary ImmersX library or by
-its applications.
+ImmersX can build optional plugins for coral-cpp, the C++ graph runtime used by the Coral platform.
 
 ## Configure and build
 
-Point CMake at the installed Coral package and leave the optional backend
+Point CMake at the installed coral-cpp package and leave the optional backend
 enabled:
 
 ```bash
 cmake -S . -B build-coral \
   -DCMAKE_BUILD_TYPE=Debug \
-  -Dcoral_DIR=/Users/heltai/dualistic/coral/inst/lib/cmake/coral \
+  -Dcoral_DIR="$HOME/.local/coral/lib/cmake/coral" \
   -DIMMERSX_BUILD_CORAL_PLUGINS=ON
 cmake --build build-coral -j
 ```
 
 The option defaults to `ON`, but plugin targets are created only when CMake
 finds a compatible shared `coral::core` target. To build the ordinary ImmersX
-library without Coral, use:
+library without the coral-cpp plugins, use:
 
 ```bash
 cmake -S . -B build \
@@ -27,8 +25,8 @@ cmake -S . -B build \
   -DIMMERSX_BUILD_CORAL_PLUGINS=OFF
 ```
 
-`DebugRelease` requires both Debug and Release configurations from Coral. If
-the package exposes only one configuration, CMake disables the Coral plugins
+`DebugRelease` requires both Debug and Release configurations from coral-cpp. If
+the package exposes only one configuration, CMake disables the coral-cpp plugins
 and prints a warning instead of mixing ABI variants.
 
 ## Plugins and dimensions
@@ -82,7 +80,7 @@ parameters -> initialize -> Poisson -> make_grid -> setup_fe
                                       -> setup_system -> assemble -> solve -> output
 ```
 
-The edges between mutating operations are required. Coral may execute
+The edges between mutating operations are required. coral-cpp may execute
 independent nodes concurrently, so a graph must pass the object through each
 mutation when the order matters.
 
@@ -99,7 +97,7 @@ mpirun -np 1 env \
   run poisson_2d.json --graph poisson_2d.dot
 ```
 
-The parameter file path is resolved by Coral from the process working
+The parameter file path is resolved by coral-cpp from the process working
 directory. Therefore the example command is run from the directory containing
 the installed graph and parameter file. Output remains controlled by the
 parameter file.
@@ -152,7 +150,7 @@ FiberReinforcedElastodynamicsGraph
 ```
 
 The graph-facing `FiberMatrixProblem<dim>`, `FiberEmbeddedProblem<dim>`, and
-`FiberVelocityContinuity<dim>` nodes are small Coral façades over the existing
+`FiberVelocityContinuity<dim>` nodes are small coral-cpp façades over the existing
 ImmersX Problems and `make_continuity_constraint()` helper. The execution
 adapter owns the IDA state and accepted-state output; when SUNDIALS is not
 available, it uses the existing fixed-step fallback. The driver remains the
@@ -212,7 +210,7 @@ auto state = adapter.make_state();
 adapter.solve(state);
 ```
 
-The Coral expression binding follows the same compositional grammar as the
+The coral-cpp expression binding follows the same compositional grammar as the
 C++ API:
 
 ```text
@@ -229,7 +227,7 @@ Field -> Test -> Gradient
 Gradient + Test Gradient -> Weak term
 ```
 
-The Coral primitive `Register algebraic field` registers the same AMG local
+The coral-cpp primitive `Register algebraic field` registers the same AMG local
 preconditioner automatically. This makes the default `automatic` linear
 adapter policy usable for the checked-in graph.
 
@@ -267,7 +265,7 @@ using FunctionHandle =
   std::shared_ptr<const dealii::Function<spacedim>>;
 ```
 
-Coral transports that handle in `ImmersX::Function<spacedim>`, whose
+coral-cpp transports that handle in `ImmersX::Function<spacedim>`, whose
 `value` member has type `FunctionHandle`. In addition to `Constant function`,
 the `Parsed function` operation has two variants:
 
@@ -371,7 +369,7 @@ require refinement of both meshes. Both final backends are
 discontinuous `radius` field and uses the retained affine bulk `rhs` field in
 the primitive Poisson solve. The explicit report check requires both size
 bounds to hold. Run it from the installed examples directory with the same
-Coral command shown above, replacing `poisson_2d.json` with
+coral-cpp command shown above, replacing `poisson_2d.json` with
 `local_co_refinement_2d.json`. Use the same graph on every MPI rank and
 `THREADS=1` for collective execution.
 
@@ -380,7 +378,7 @@ pre/post-refinement, and field-transfer semantics.
 
 ## Tests
 
-When the Coral executable target is available, CTest registers one registry
+When the coral-cpp executable target is available, CTest registers one registry
 test for each plugin. These tests verify the dimension policy, stable problem
 names, and common elementary types:
 
@@ -390,12 +388,12 @@ ctest --test-dir build-coral -R 'ImmersX.Coral.Registry' \
 ```
 
 The numerical graph tests are opt-in because they need a working MPI runtime
-in addition to the Coral package:
+in addition to the coral-cpp package:
 
 ```bash
 cmake -S . -B build-coral \
   -DCMAKE_BUILD_TYPE=Debug \
-  -Dcoral_DIR=/Users/heltai/dualistic/coral/inst/lib/cmake/coral \
+  -Dcoral_DIR="$HOME/.local/coral/lib/cmake/coral" \
   -DIMMERSX_ENABLE_CORAL_GRAPH_TESTS=ON
 ctest --test-dir build-coral -R 'ImmersX.Coral.Graph' \
   --output-on-failure
