@@ -84,7 +84,7 @@ jobs:
             printf '%s@%s' "$image" "$digest"
           }
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            coral=$(python3 scripts/resolve_container_release.py 2listic/coral)
+            coral=$(python3 scripts/resolve_container_release.py 2listic/coral-cpp 2listic/coral)
             metric_flow_x=$(python3 scripts/resolve_container_release.py luca-heltai/metric-flow-x)
           else
             coral=$(resolve CORAL_IMAGE)

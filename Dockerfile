@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG CORAL_IMAGE=ghcr.io/2listic/coral:main
+ARG CORAL_IMAGE=ghcr.io/2listic/coral-cpp:main
 ARG METRIC_FLOW_X_IMAGE=ghcr.io/luca-heltai/metric-flow-x:main
 
 FROM ${METRIC_FLOW_X_IMAGE} AS metric-flow-x-sdk
