@@ -24,7 +24,8 @@
     "d70872148f8860e249422021e2763f4841ab30e0",
     "ac29b722d662078678be852d5e614f692b448f11",
     "c398cea88967c73196f3bfead1f838a861597601",
-    "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc"
+    "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc",
+    "ff80e72c6352c361210562b9babc495355e2befb"
   ],
   "configuration": {
     "build_type": "Release",
@@ -38,8 +39,10 @@
     "repetitions": 9,
     "timing_contract": "source-isolated; absent timing_scope is legacy-unspecified"
   },
-  "harness_sha": "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc",
+  "harness_sha": "ff80e72c6352c361210562b9babc495355e2befb",
   "schema_version": 1,
-  "selected": [],
-  "source_sha": "10bd8fbbcbdffc06b16a5d15ad333d9d24ee4bcc"
+  "selected": [
+    "ff80e72c6352c361210562b9babc495355e2befb"
+  ],
+  "source_sha": "ff80e72c6352c361210562b9babc495355e2befb"
 }
