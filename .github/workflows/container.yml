@@ -220,7 +220,7 @@ jobs:
                 suffix=
                 if [[ "$config" == Debug ]]; then prefix=/opt/immersx-debug; suffix=_debug; fi
                 examples="$prefix/share/immersx/coral/examples"
-                cmake "-DCORAL_EXECUTABLE=/usr/local/bin/coral-${config,,}" \
+                cmake "-DCORAL_EXECUTABLE=/usr/local/bin/coral-cpp-${config,,}" \
                   "-DPLUGIN=$prefix/lib/immersx/coral/libcoral_backend_immersx_2$suffix.so" \
                   "-DGRAPH_SOURCE=$examples/poisson_2d.json" \
                   "-DPARAMETERS_SOURCE=$examples/poisson_2d.prm" \
