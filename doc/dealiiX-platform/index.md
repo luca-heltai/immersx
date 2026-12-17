@@ -1,16 +1,16 @@
 # dealiiX-platform integration
 
-[dealiiX-platform](https://github.com/2listic/dealiiX-platform) is the graph
+[Coral](https://github.com/2listic/coral) is the graph
 editor and application interface for Coral workflows. ImmersX supplies Coral
 plugins; it does not include the Coral runtime or the platform itself.
 
 The three projects have separate roles:
 
-- [Coral](https://github.com/2listic/coral) provides the graph runtime, command
+- [Coral C++](https://github.com/2listic/coral-cpp) provides the graph runtime, command
   line executable, plugin ABI, and CMake package.
 - [ImmersX](https://github.com/luca-heltai/immersx) provides the numerical
   problems and the `coral_backend_immersx_*` plugins.
-- [Coral Visualizer](https://github.com/2listic/coral-visualizer) displays the
+- [Coral Visualizer](https://github.com/2listic/coral-cpp-visualizer) displays the
   output files produced by a graph. It is not needed to build or run a plugin.
 
 ## Build and install Coral
@@ -19,7 +19,7 @@ Coral must be installed before ImmersX is configured. The checkout must include
 Coral's `entt` submodule:
 
 ```bash
-git clone --recurse-submodules https://github.com/2listic/coral.git coral
+git clone --recurse-submodules https://github.com/2listic/coral-cpp.git coral
 cd coral
 git checkout installable-plugin-sdk
 cd /path/to/immersx
@@ -169,11 +169,11 @@ Coral executable. The same plugin path can be inspected independently with the
 
 The platform repository documents its local and container workflows here:
 
-- [Run Coral locally](https://github.com/2listic/dealiiX-platform/blob/main/docs/run-coral-local.md)
-- [Run Coral in Docker](https://github.com/2listic/dealiiX-platform/blob/main/docs/run-coral-docker.md)
+- [Run Coral locally](https://github.com/2listic/coral/blob/main/docs/run-coral-local.md)
+- [Run Coral in Docker](https://github.com/2listic/coral/blob/main/docs/run-coral-docker.md)
 
 After a graph writes VTK output, open the result with
-[Coral Visualizer](https://github.com/2listic/coral-visualizer). Coral
+[Coral Visualizer](https://github.com/2listic/coral-cpp-visualizer). Coral
 Visualizer consumes graph output; it does not replace the Coral executable or
 the ImmersX plugin.
 

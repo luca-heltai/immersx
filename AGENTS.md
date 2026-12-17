@@ -424,7 +424,7 @@ Coral plugin work requires an installed Coral package before ImmersX is
 configured. Coral contains the `entt` submodule, so check it out recursively:
 
 ```bash
-git clone --recurse-submodules https://github.com/2listic/coral.git coral
+git clone --recurse-submodules https://github.com/2listic/coral-cpp.git coral
 ```
 
 The current remote `installable-plugin-sdk` branch predates the registry API
