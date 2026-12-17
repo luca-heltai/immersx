@@ -1,7 +1,7 @@
-# Coral backend
+# coral-cpp backend
 
 ImmersX can build optional plugins for Coral, the graph runtime used by
-dealiiX-platform. Coral is not required by the ordinary ImmersX library or by
+Coral. The coral-cpp backend is not required by the ordinary ImmersX library or by
 its applications.
 
 ## Configure and build
@@ -111,7 +111,7 @@ using `DefaultStyle`. Rank zero performs the write and the other ranks wait
 before parsing it. The graph then parses the generated file and continues in
 the same execution with the default values. An existing file is still parsed
 normally, so invalid or unreadable files remain errors. A subsequent
-dealiiX-platform run can detect the persistent file and stage it in its run
+Coral run can detect the persistent file and stage it in its run
 directory.
 
 The same pass-through lifecycle is used by the checked-in static-elasticity
@@ -238,7 +238,7 @@ are operation families registered for the supported scalar/vector overloads.
 The node signatures remain concrete C++ value types, while their metadata
 keeps the graph vocabulary at the operation-family level. `Weak term` consumes
 the outputs of those expression nodes directly; it does not encode a
-Poisson- or Laplace-specific shortcut. The current dealiiX-platform UI may
+Poisson- or Laplace-specific shortcut. The current Coral editor may
 still display concrete overloads separately until it groups nodes using the
 shared `operation` metadata.
 

@@ -1,6 +1,6 @@
 # Integrations
 
-Use ImmersX through Coral graphs or dealiiX-platform. Each guide describes
+Use ImmersX through coral-cpp workflows or the Coral editor. Each guide describes
 its dependencies, build configuration, and execution workflow.
 
 ```{toctree}
@@ -8,5 +8,5 @@ its dependencies, build configuration, and execution workflow.
 :titlesonly:
 
 ../how-to/coral-backend
-../dealiiX-platform/index
+Coral <../dealiiX-platform/index>
 ```

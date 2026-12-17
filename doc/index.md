@@ -16,7 +16,7 @@ want to complete.
   architectural ideas behind the examples.
 - [Look up the reference](reference/index): check executable capabilities,
   parameter groups, and the generated C++ API.
-- [Integrations](integrations/index): use Coral and dealiiX-platform.
+- [Integrations](integrations/index): use the Coral editor and coral-cpp backend.
 - [Performance history](performance/index): inspect native comparisons, commit
   regressions, validation failures, and gaps in benchmark coverage.
 - [Contribute](developer/index): build, test, document, and extend the project.

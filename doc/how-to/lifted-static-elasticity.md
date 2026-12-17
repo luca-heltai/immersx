@@ -218,7 +218,7 @@ terms, add one interaction, solve, check the residual, and write both spaces.
 Its accompanying `.prm` selects Schur execution.
 
 With an installed Coral package, enable plugins and graph tests as described in
-[Coral backend](coral-backend). For a Debug build, set the absolute build path
+[coral-cpp backend](coral-backend). For a Debug build, set the absolute build path
 from the repository root, then run the generated graph even from an unrelated
 directory:
 

@@ -1,21 +1,21 @@
-# dealiiX-platform integration
+# Coral integration
 
 [Coral](https://github.com/2listic/coral) is the graph
-editor and application interface for Coral workflows. ImmersX supplies Coral
-plugins; it does not include the Coral runtime or the platform itself.
+editor and application interface for coral-cpp workflows. ImmersX supplies coral-cpp
+plugins; it does not include the coral-cpp runtime or the platform itself.
 
 The three projects have separate roles:
 
-- [Coral C++](https://github.com/2listic/coral-cpp) provides the graph runtime, command
+- [coral-cpp](https://github.com/2listic/coral-cpp) provides the graph runtime, command
   line executable, plugin ABI, and CMake package.
 - [ImmersX](https://github.com/luca-heltai/immersx) provides the numerical
   problems and the `coral_backend_immersx_*` plugins.
-- [Coral Visualizer](https://github.com/2listic/coral-cpp-visualizer) displays the
+- [Coral Visualizer](https://github.com/2listic/coral-visualizer) displays the
   output files produced by a graph. It is not needed to build or run a plugin.
 
-## Build and install Coral
+## Build and install coral-cpp
 
-Coral must be installed before ImmersX is configured. The checkout must include
+Install coral-cpp before configuring ImmersX. The checkout must include
 Coral's `entt` submodule:
 
 ```bash
@@ -29,7 +29,7 @@ base64 -d .github/coral/coral-api.patch.gz.b64 | gzip -d | \
 
 The remote `installable-plugin-sdk` branch currently predates the registry API
 used by ImmersX. Omit the patch step after Coral publishes that API on the
-branch. Use a shared Coral core. The plugin and the Coral executable must use
+branch. Use a shared Coral core. The plugin and the coral-cpp executable must use
 that same core library because the core owns Coral's runtime type registry. The following
 build installs both configurations side by side:
 
@@ -153,29 +153,29 @@ parameter file is resolved relative to the working directory, and its output
 is written below the configured output directory. The graph's MPI block should
 be run with the MPI implementation used by deal.II and Coral.
 
-## Use the plugin in dealiiX-platform
+## Use the plugin in Coral
 
-The platform needs three paths for a local Coral workflow:
+The platform needs three paths for a local coral-cpp workflow:
 
-1. the Coral executable, such as `$HOME/.local/coral/bin/Debug/coral`;
+1. the coral-cpp executable, such as `$HOME/.local/coral/bin/Debug/coral`;
 2. the ImmersX plugin, such as
    `$HOME/.local/immersx-coral/lib/immersx/coral/libcoral_backend_immersx_2_debug.so`;
 3. the working directory containing the graph and parameter files.
 
 Use the platform's local Coral execution mode with those paths. The platform
 loads the plugin to obtain its registry, then sends the selected graph to the
-Coral executable. The same plugin path can be inspected independently with the
+coral-cpp executable. The same plugin path can be inspected independently with the
 `coral register` command shown above.
 
 The platform repository documents its local and container workflows here:
 
-- [Run Coral locally](https://github.com/2listic/coral/blob/main/docs/run-coral-local.md)
-- [Run Coral in Docker](https://github.com/2listic/coral/blob/main/docs/run-coral-docker.md)
+- [Run coral-cpp locally](https://github.com/2listic/coral/blob/main/docs/run-coral-local.md)
+- [Run coral-cpp in Docker](https://github.com/2listic/coral/blob/main/docs/run-coral-docker.md)
 
 After a graph writes VTK output, open the result with
-[Coral Visualizer](https://github.com/2listic/coral-cpp-visualizer). Coral
-Visualizer consumes graph output; it does not replace the Coral executable or
+[Coral Visualizer](https://github.com/2listic/coral-visualizer). Coral
+Visualizer consumes graph output; it does not replace the coral-cpp executable or
 the ImmersX plugin.
 
 For the ImmersX-side CMake and registry details, see the
-[Coral backend how-to](../how-to/coral-backend).
+[coral-cpp backend how-to](../how-to/coral-backend).
