@@ -9,7 +9,7 @@ import subprocess
 INPUT_PATHS = (
     "Dockerfile", ".dockerignore", "CMakeLists.txt", "LICENSE.md", "README.md",
     "apps", "include", "source", "cmake", "coral", "data",
-    "scripts/container_entrypoint.sh", "scripts/run_container.sh",
+    "scripts/container_entrypoint.sh", "scripts/container_coral.sh", "scripts/run_container.sh",
     "scripts/run_docker.sh", "scripts/container_inputs.py",
     "tests/tests.h", "tests/containers", ".github/workflows/container.yml",
 )

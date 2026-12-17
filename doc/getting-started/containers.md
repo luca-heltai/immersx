@@ -130,12 +130,12 @@ default entry point continues to run the standalone applications. To run an
 ImmersX graph with Coral, mount the graph and parameters in the work directory:
 
 ```sh
-docker run --rm -v "$PWD:/work" --entrypoint coral-release \
+docker run --rm -v "$PWD:/work" --entrypoint coral-cpp-release \
   ghcr.io/luca-heltai/immersx:main \
   --plugin /opt/immersx/lib/immersx/coral/libcoral_backend_immersx_2.so run graph.json
 ```
 
-Use `coral-debug` with
+Use `coral-cpp-debug` with
 `/opt/immersx-debug/lib/immersx/coral/libcoral_backend_immersx_2_debug.so`
 for the Debug plugin. The build consumes the published Coral and MetricFlowX
 SDK images. The dealii-X integration repository provides the Compose stack

@@ -17,7 +17,7 @@ Pass an application name followed by its arguments, usually a parameter file:
 
 Inputs and outputs belong in the mounted working directory. With no arguments,
 show this help. The standalone run_container.sh launcher also supports MPI.
-Coral and its ImmersX plugins are available through coral-release and coral-debug.
+coral-cpp and the ImmersX plugins are available through coral-cpp-release and coral-cpp-debug.
 
 Installed applications:
 USAGE

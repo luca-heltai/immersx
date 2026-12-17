@@ -144,7 +144,7 @@ export CORAL_LIBRARY_DIR="$HOME/.local/coral/lib/Debug"
 export PLUGIN="$HOME/.local/immersx-coral/lib/immersx/coral/libcoral_backend_immersx_2_debug.so"
 
 LD_LIBRARY_PATH="$CORAL_LIBRARY_DIR:$HOME/.local/immersx-coral/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-  "$HOME/.local/coral/bin/Debug/coral" \
+  "$HOME/.local/coral/bin/Debug/coral-cpp" \
   -p "$PLUGIN" run poisson_2d.json --graph poisson_2d.dot
 ```
 
@@ -157,7 +157,7 @@ be run with the MPI implementation used by deal.II and coral-cpp.
 
 The platform needs three paths for a local coral-cpp workflow:
 
-1. the coral-cpp executable, such as `$HOME/.local/coral/bin/Debug/coral`;
+1. the coral-cpp executable, such as `$HOME/.local/coral/bin/Debug/coral-cpp`;
 2. the ImmersX plugin, such as
    `$HOME/.local/immersx-coral/lib/immersx/coral/libcoral_backend_immersx_2_debug.so`;
 3. the working directory containing the graph and parameter files.
@@ -165,7 +165,7 @@ The platform needs three paths for a local coral-cpp workflow:
 Use the platform's local coral-cpp execution mode with those paths. The platform
 loads the plugin to obtain its registry, then sends the selected graph to the
 coral-cpp executable. The same plugin path can be inspected independently with the
-`coral register` command shown above.
+`coral-cpp register` command shown above.
 
 The platform repository documents its local and container workflows here:
 

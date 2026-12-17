@@ -26,6 +26,7 @@ jobs:
         run: |
           bash -n scripts/run_container.sh scripts/run_docker.sh
           bash -n scripts/container_entrypoint.sh
+          sh -n scripts/container_coral.sh
           python3 -B -m unittest discover -s tests/containers -p 'test_*.py'
 
   prepare:
