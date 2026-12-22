@@ -92,12 +92,9 @@ namespace ImmersX
   template <int dim>
   BiotMaterial<dim>::BiotMaterial(const std::string &section)
     : ParameterAcceptor(section)
-    , fiber_direction(dim, 0.)
-    , hydraulic_direction(dim, 0.)
   {
     fiber_direction[0] = hydraulic_direction[0] = 1.;
     const Patterns::Double nonnegative(0.);
-    const Patterns::List   direction(Patterns::Double(), dim, dim);
     add_parameter("Shear modulus",
                   shear_modulus,
                   "Drained shear modulus.",
@@ -109,7 +106,7 @@ namespace ImmersX
                   prm,
                   nonnegative);
     add_parameter("Fiber modulus", fiber_modulus, "", prm, nonnegative);
-    add_parameter("Fiber direction", fiber_direction, "", prm, direction);
+    add_parameter("Fiber direction", fiber_direction);
     add_parameter("Biot coefficient", biot_coefficient);
     add_parameter("Biot anisotropy",
                   biot_anisotropy,
@@ -118,8 +115,7 @@ namespace ImmersX
     add_parameter(
       "Transverse mobility", transverse_mobility, "", prm, nonnegative);
     add_parameter("Axial mobility", axial_mobility, "", prm, nonnegative);
-    add_parameter(
-      "Hydraulic direction", hydraulic_direction, "", prm, direction);
+    add_parameter("Hydraulic direction", hydraulic_direction);
     parse_parameters_call_back.connect([this]() {
       AssertThrow(
         shear_modulus > 0. && transverse_mobility > 0. && axial_mobility > 0.,
@@ -131,14 +127,12 @@ namespace ImmersX
 
   template <int dim>
   Tensor<1, dim>
-  BiotMaterial<dim>::unit_axis(const std::vector<double> &direction) const
+  BiotMaterial<dim>::unit_axis(const Tensor<1, dim> &direction) const
   {
-    Tensor<1, dim> axis;
-    for (unsigned int i = 0; i < dim; ++i)
-      axis[i] = direction[i];
-    AssertThrow(axis.norm() > 0.,
+    const double length = direction.norm();
+    AssertThrow(length > 0.,
                 ExcMessage("Material directions must be nonzero."));
-    return axis / axis.norm();
+    return direction / length;
   }
 
   template <int dim>

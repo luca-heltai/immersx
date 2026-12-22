@@ -34,7 +34,7 @@ namespace ImmersX
     explicit BiotMaterial(const std::string &section);
 
     Tensor<1, dim>
-    unit_axis(const std::vector<double> &direction) const;
+    unit_axis(const Tensor<1, dim> &direction) const;
     SymmetricTensor<2, dim>
     fiber() const;
     SymmetricTensor<2, dim>
@@ -42,16 +42,16 @@ namespace ImmersX
     SymmetricTensor<2, dim>
     mobility() const;
 
-    double              shear_modulus   = 1.;
-    double              bulk_compliance = 1e-4;
-    double              fiber_modulus   = 0.;
-    std::vector<double> fiber_direction;
-    double              biot_coefficient    = 1.;
-    double              biot_anisotropy     = 0.;
-    double              storage             = 0.;
-    double              transverse_mobility = 1.;
-    double              axial_mobility      = 1.;
-    std::vector<double> hydraulic_direction;
+    double         shear_modulus   = 1.;
+    double         bulk_compliance = 1e-4;
+    double         fiber_modulus   = 0.;
+    Tensor<1, dim> fiber_direction;
+    double         biot_coefficient    = 1.;
+    double         biot_anisotropy     = 0.;
+    double         storage             = 0.;
+    double         transverse_mobility = 1.;
+    double         axial_mobility      = 1.;
+    Tensor<1, dim> hydraulic_direction;
   };
 
   /** Input for a mixed quasi-static consolidation problem. */
