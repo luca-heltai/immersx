@@ -108,7 +108,8 @@ namespace ImmersX
     std::map<std::string, std::unique_ptr<BiotMaterial<dim>>> materials;
     mutable ParsedFunction body_force, source, dirichlet, traction,
       outward_flux, robin_coefficient, robin_rhs, initial, exact;
-    std::unique_ptr<ParsedFunction> initial_velocity;
+    std::unique_ptr<ParsedFunction> initial_velocity, velocity_boundary;
+    FunctionsById                   velocity_boundary_by_id;
     FunctionsById body_force_by_id, source_by_id, dirichlet_by_id,
       traction_by_id, flux_by_id, robin_coefficient_by_id, robin_rhs_by_id;
     unsigned int inner_max_iterations     = 80;
@@ -135,6 +136,46 @@ namespace ImmersX
     void
     run();
 
+    /** Set up the mesh and initial state before registering with an adapter. */
+    void
+    initialize();
+
+    const auto &
+    solid_velocity() const
+    {
+      return velocity.block(0);
+    }
+    const auto &
+    block_ownership() const
+    {
+      return owned_blocks;
+    }
+    const auto &
+    block_relevance() const
+    {
+      return relevant_blocks;
+    }
+    const auto &
+    native_constraints() const
+    {
+      return constraints;
+    }
+
+    /** Native rows are kinematics, momentum, volume constraint and fluid mass.
+     * Each new Jacobian owns its entries for the lifetime of retained solves.
+     */
+    struct Linearization
+    {
+      std::shared_ptr<MatrixType>              state, rate;
+      std::array<AffineConstraints<double>, 4> field_constraints;
+      VectorType                               load;
+      double                                   time = 0.;
+    };
+
+    void
+    update_linearization(double time, Linearization &system) const;
+
+
     const DoFHandler<dim> &
     dof_handler() const;
     const Mapping<dim> &
@@ -146,7 +187,22 @@ namespace ImmersX
 
   private:
     void
-    setup();
+    setup(bool standalone);
+    void
+    initialize_state();
+    void
+    check_boundaries() const;
+    void
+    make_constraints(double time, AffineConstraints<double> &result) const;
+    unsigned int
+    assemble_boundary(
+      const typename DoFHandler<dim>::active_cell_iterator &cell,
+      FEFaceValues<dim>                                    &face_values,
+      double                                                time,
+      double                                                flux_factor,
+      FullMatrix<double>                                   &local_matrix,
+      Vector<double>                                       &local_rhs,
+      FullMatrix<double> *local_preconditioner) const;
     void
     update_constraints();
     void

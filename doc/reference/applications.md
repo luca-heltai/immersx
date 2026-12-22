@@ -12,6 +12,7 @@ and `space dimension` entries select the template instantiation.
 | `poisson_adapter` | `apps/app_poisson_adapter.cc`; `PoissonSolver` through `LinearAdapter` | `1/1`, `1/2`, `1/3`, `2/2`, `2/3`, `3/3` | MPI; `gtests/parameters/poisson_simple_2d.prm.in` |
 | `elastic_static` | `apps/app_elastic_static.cc`; `ElasticStaticProblem` | `1/1`, `1/2`, `1/3`, `2/2`, `2/3`, `3/3` | MPI; `tutorials/elastic_static/elastic_static.prm.in` |
 | `static_biot` | `apps/app_static_biot.cc`; `StaticBiotProblem` | `2/2`, `3/3` | MPI; `tutorials/static_biot/spatial_mms.prm.in` |
+| `dynamic_biot` | `apps/app_dynamic_biot.cc`; `DynamicBiotProblem` | `2/2`, `3/3` | MPI; `tutorials/dynamic_biot/pulse.prm.in` |
 | `elastic_static_adapter` | `apps/app_elastic_static_adapter.cc`; `ElasticStaticProblem` through `LinearAdapter` | `1/1`, `1/2`, `1/3`, `2/2`, `2/3`, `3/3` | MPI; `gtests/parameters/elastic_static.prm.in` |
 | `elastodynamics` | `apps/app_elastodynamics.cc`; `ElastodynamicsSolver` | `1/1`, `1/2`, `1/3`, `2/2`, `2/3`, `3/3` | MPI; `tutorials/elastodynamics/strong_dirichlet.prm.in` |
 | `elastodynamics_adapter` | `apps/app_elastodynamics_adapter.cc`; `ElastodynamicsSolver` through `IDAAdapter` | `1/1`, `1/2`, `1/3`, `2/2`, `2/3`, `3/3` | MPI and deal.II SUNDIALS; `gtests/parameters/dynamic_purely_elastic.prm.in` |

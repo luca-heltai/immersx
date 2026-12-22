@@ -207,8 +207,12 @@ namespace ImmersX
     , solver_control(section_path + "Solver/Control")
   {
     if constexpr (dynamic)
-      initial_velocity = std::make_unique<ParsedFunction>(
-        section_path + "Functions/Initial velocity", dim);
+      {
+        initial_velocity = std::make_unique<ParsedFunction>(
+          section_path + "Functions/Initial velocity", dim);
+        velocity_boundary = std::make_unique<ParsedFunction>(
+          section_path + "Functions/Velocity boundary", dim);
+      }
     domain_parameters.initial_refinement = 2;
     domain_parameters.arguments_for_grid = "0: 1: false";
     solver_control.declare_parameters_call_back.connect([this]() {
@@ -327,6 +331,11 @@ namespace ImmersX
                          dirichlet_by_id,
                          dirichlet,
                          "Dirichlet boundary conditions");
+      if constexpr (dynamic)
+        register_functions(displacement_ids,
+                           velocity_boundary_by_id,
+                           *velocity_boundary,
+                           "Velocity boundary");
       register_functions(traction_ids,
                          traction_by_id,
                          traction,
@@ -411,7 +420,7 @@ namespace ImmersX
 
   template <int dim, bool dynamic>
   void
-  BiotProblem<dim, dynamic>::setup()
+  BiotProblem<dim, dynamic>::setup(const bool standalone)
   {
     const auto reference =
       detail::uniform_reference_cell(domain->triangulation());
@@ -459,6 +468,17 @@ namespace ImmersX
 
     current_time = parameters.initial_time;
     update_constraints();
+    state.reinit(owned_blocks, communicator);
+    rhs.reinit(owned_blocks, communicator);
+    ghosted_state.reinit(owned_blocks, relevant_blocks, communicator);
+    if constexpr (dynamic)
+      {
+        velocity.reinit(owned_blocks, communicator);
+        ghosted_velocity.reinit(owned_blocks, relevant_blocks, communicator);
+      }
+    if (!standalone)
+      return;
+
     BlockDynamicSparsityPattern pattern(relevant_blocks);
     DoFTools::make_sparsity_pattern(dofs, pattern, constraints, false);
     SparsityTools::distribute_sparsity_pattern(pattern,
@@ -484,24 +504,24 @@ namespace ImmersX
                                                communicator,
                                                relevant);
     preconditioner_matrix.reinit(owned_blocks, diagonal_pattern, communicator);
-
-    state.reinit(owned_blocks, communicator);
-    rhs.reinit(owned_blocks, communicator);
-    ghosted_state.reinit(owned_blocks, relevant_blocks, communicator);
-    if constexpr (dynamic)
-      {
-        velocity.reinit(owned_blocks, communicator);
-        ghosted_velocity.reinit(owned_blocks, relevant_blocks, communicator);
-      }
   }
 
   template <int dim, bool dynamic>
   void
   BiotProblem<dim, dynamic>::update_constraints()
   {
-    constraints.clear();
-    constraints.reinit(owned, relevant);
-    DoFTools::make_hanging_node_constraints(dofs, constraints);
+    make_constraints(current_time, constraints);
+  }
+
+  template <int dim, bool dynamic>
+  void
+  BiotProblem<dim, dynamic>::make_constraints(
+    const double               time,
+    AffineConstraints<double> &result) const
+  {
+    result.clear();
+    result.reinit(owned, relevant);
+    DoFTools::make_hanging_node_constraints(dofs, result);
     for (const auto &field : {std::pair{&parameters.displacement_ids,
                                         fe->component_mask(displacement)},
                               std::pair{&parameters.pressure_ids,
@@ -512,16 +532,16 @@ namespace ImmersX
             select_function<dim>(parameters.dirichlet_by_id,
                                  id,
                                  parameters.dirichlet),
-            current_time);
+            time);
           VectorTools::interpolate_boundary_values(
-            mapping(), dofs, id, function, constraints, field.second);
+            mapping(), dofs, id, function, result, field.second);
         }
     if (parameters.fix_total_pressure && relevant.is_element(block_sizes[0]))
-      constraints.constrain_dof_to_zero(block_sizes[0]);
+      result.constrain_dof_to_zero(block_sizes[0]);
     const auto pore_offset = block_sizes[0] + block_sizes[1];
     if (parameters.fix_pore_pressure && relevant.is_element(pore_offset))
-      constraints.constrain_dof_to_zero(pore_offset);
-    constraints.close();
+      result.constrain_dof_to_zero(pore_offset);
+    result.close();
   }
   template <int dim, bool dynamic>
   void
@@ -716,73 +736,13 @@ namespace ImmersX
                 }
             }
 
-          for (const auto face : cell->face_indices())
-            if (cell->face(face)->at_boundary())
-              {
-                const auto boundary = cell->face(face)->boundary_id();
-                const bool apply_traction =
-                  parameters.traction_ids.count(boundary) != 0;
-                const bool apply_flux =
-                  parameters.flux_ids.count(boundary) != 0;
-                const bool apply_robin =
-                  parameters.robin_ids.count(boundary) != 0;
-                if (!apply_traction && !apply_flux && !apply_robin)
-                  continue;
-                face_values.reinit(cell, face);
-
-                if (apply_robin)
-                  {
-                    const FunctionAtTime<dim> coefficient(
-                      select_function<dim>(parameters.robin_coefficient_by_id,
-                                           boundary,
-                                           parameters.robin_coefficient),
-                      current_time);
-                    const FunctionAtTime<dim> data(
-                      select_function<dim>(parameters.robin_rhs_by_id,
-                                           boundary,
-                                           parameters.robin_rhs),
-                      current_time);
-                    Vector<double> unused_rhs(n);
-                    invalid_robin |= robin_detail::add_face_terms(face_values,
-                                                                  displacement,
-                                                                  coefficient,
-                                                                  data,
-                                                                  local_matrix,
-                                                                  local_rhs);
-                    invalid_robin |=
-                      robin_detail::add_face_terms(face_values,
-                                                   displacement,
-                                                   coefficient,
-                                                   data,
-                                                   local_preconditioner,
-                                                   unused_rhs);
-                  }
-                const FunctionAtTime<dim> traction(
-                  select_function<dim>(parameters.traction_by_id,
-                                       boundary,
-                                       parameters.traction),
-                  current_time);
-                const FunctionAtTime<dim> flux(
-                  select_function<dim>(parameters.flux_by_id,
-                                       boundary,
-                                       parameters.outward_flux),
-                  current_time);
-                for (const auto q : face_values.quadrature_point_indices())
-                  {
-                    const auto    &point = face_values.quadrature_point(q);
-                    Tensor<1, dim> stress;
-                    if (apply_traction)
-                      for (unsigned int d = 0; d < dim; ++d)
-                        stress[d] = traction.value(point, d);
-                    const double outward = apply_flux ? flux.value(point) : 0.;
-                    for (unsigned int i = 0; i < n; ++i)
-                      local_rhs(i) +=
-                        (stress * face_values[displacement].value(i, q) +
-                         step * outward *
-                           face_values[pore_pressure].value(i, q)) *
-                        face_values.JxW(q);
-                  }
-              }
+          invalid_robin |= assemble_boundary(cell,
+                                             face_values,
+                                             current_time,
+                                             step,
+                                             local_matrix,
+                                             local_rhs,
+                                             &local_preconditioner);
 
           if (rebuild)
             {
@@ -815,6 +775,88 @@ namespace ImmersX
         matrix_step = step;
       }
     rhs.compress(VectorOperation::add);
+  }
+
+  template <int dim, bool dynamic>
+  unsigned int
+  BiotProblem<dim, dynamic>::assemble_boundary(
+    const typename DoFHandler<dim>::active_cell_iterator &cell,
+    FEFaceValues<dim>                                    &face_values,
+    const double                                          time,
+    const double                                          flux_factor,
+    FullMatrix<double>                                   &local_matrix,
+    Vector<double>                                       &local_rhs,
+    FullMatrix<double> *local_preconditioner) const
+  {
+    unsigned int invalid_robin = 0;
+    const auto   n             = fe->n_dofs_per_cell();
+    for (const auto face : cell->face_indices())
+      if (cell->face(face)->at_boundary())
+        {
+          const auto boundary = cell->face(face)->boundary_id();
+          const bool apply_traction =
+            parameters.traction_ids.count(boundary) != 0;
+          const bool apply_flux  = parameters.flux_ids.count(boundary) != 0;
+          const bool apply_robin = parameters.robin_ids.count(boundary) != 0;
+          if (!apply_traction && !apply_flux && !apply_robin)
+            continue;
+          face_values.reinit(cell, face);
+
+          if (apply_robin)
+            {
+              const FunctionAtTime<dim> coefficient(
+                select_function<dim>(parameters.robin_coefficient_by_id,
+                                     boundary,
+                                     parameters.robin_coefficient),
+                time);
+              const FunctionAtTime<dim> data(
+                select_function<dim>(parameters.robin_rhs_by_id,
+                                     boundary,
+                                     parameters.robin_rhs),
+                time);
+              Vector<double> unused_rhs(n);
+              invalid_robin |= robin_detail::add_face_terms(face_values,
+                                                            displacement,
+                                                            coefficient,
+                                                            data,
+                                                            local_matrix,
+                                                            local_rhs);
+              if (local_preconditioner)
+                invalid_robin |=
+                  robin_detail::add_face_terms(face_values,
+                                               displacement,
+                                               coefficient,
+                                               data,
+                                               *local_preconditioner,
+                                               unused_rhs);
+            }
+          const FunctionAtTime<dim> traction(
+            select_function<dim>(parameters.traction_by_id,
+                                 boundary,
+                                 parameters.traction),
+            time);
+          const FunctionAtTime<dim> flux(
+            select_function<dim>(parameters.flux_by_id,
+                                 boundary,
+                                 parameters.outward_flux),
+            time);
+          for (const auto q : face_values.quadrature_point_indices())
+            {
+              const auto    &point = face_values.quadrature_point(q);
+              Tensor<1, dim> stress;
+              if (apply_traction)
+                for (unsigned int d = 0; d < dim; ++d)
+                  stress[d] = traction.value(point, d);
+              const double outward = apply_flux ? flux.value(point) : 0.;
+              for (unsigned int i = 0; i < n; ++i)
+                local_rhs(i) +=
+                  (stress * face_values[displacement].value(i, q) +
+                   flux_factor * outward *
+                     face_values[pore_pressure].value(i, q)) *
+                  face_values.JxW(q);
+            }
+        }
+    return invalid_robin;
   }
 
   template <int dim, bool dynamic>
@@ -982,10 +1024,8 @@ namespace ImmersX
 
   template <int dim, bool dynamic>
   void
-  BiotProblem<dim, dynamic>::run()
+  BiotProblem<dim, dynamic>::check_boundaries() const
   {
-    AssertThrow(parameters.final_time > parameters.initial_time,
-                ExcMessage("Final time must exceed initial time."));
     robin_detail::assert_disjoint_boundary_ids(parameters.robin_ids,
                                                parameters.displacement_ids,
                                                parameters.traction_ids,
@@ -998,6 +1038,59 @@ namespace ImmersX
                                                parameters.pressure_ids,
                                                std::set<types::boundary_id>{},
                                                communicator);
+    AssertThrow(
+      !parameters.fix_pore_pressure || parameters.pressure_ids.empty(),
+      ExcMessage(
+        "A pore pressure gauge requires no prescribed pore pressure."));
+  }
+
+  template <int dim, bool dynamic>
+  void
+  BiotProblem<dim, dynamic>::initialize()
+  {
+    check_boundaries();
+    domain->make_grid();
+    dofs.reinit(domain->triangulation());
+    setup(false);
+    initialize_state();
+  }
+
+  template <int dim, bool dynamic>
+  void
+  BiotProblem<dim, dynamic>::initialize_state()
+  {
+    current_time = parameters.initial_time;
+    update_constraints();
+    const FunctionAtTime<dim> initial(parameters.initial, current_time);
+    VectorTools::interpolate(mapping(), dofs, initial, state);
+    constraints.distribute(state);
+    ghosted_state = state;
+
+    if constexpr (dynamic)
+      {
+        const FunctionAtTime<dim> initial_v(*parameters.initial_velocity,
+                                            current_time);
+        const VectorFunctionFromTensorFunctionObject<dim> extended(
+          [&initial_v](const Point<dim> &point) {
+            Tensor<1, dim> value;
+            for (unsigned int d = 0; d < dim; ++d)
+              value[d] = initial_v.value(point, d);
+            return value;
+          },
+          0,
+          dim + 2);
+        VectorTools::interpolate(mapping(), dofs, extended, velocity);
+        ghosted_velocity = velocity;
+      }
+  }
+
+  template <int dim, bool dynamic>
+  void
+  BiotProblem<dim, dynamic>::run()
+  {
+    AssertThrow(parameters.final_time > parameters.initial_time,
+                ExcMessage("Final time must exceed initial time."));
+    check_boundaries();
     const auto disabled = [](const auto &limits) {
       return std::all_of(limits.begin(), limits.end(), [](const double limit) {
         return limit == 0.;
@@ -1007,11 +1100,6 @@ namespace ImmersX
       parameters.compute_errors || (disabled(parameters.minimum_rates) &&
                                     disabled(parameters.maximum_errors)),
       ExcMessage("Enable error computation to check rates or error limits."));
-    AssertThrow(
-      !parameters.fix_pore_pressure || parameters.pressure_ids.empty(),
-      ExcMessage(
-        "A pore pressure gauge requires no prescribed pore pressure."));
-
     domain->make_grid();
 
     const bool output_rank =
@@ -1068,31 +1156,9 @@ namespace ImmersX
         if (cycle == 0 || parameters.refinement == "space")
           {
             dofs.reinit(domain->triangulation());
-            setup();
+            setup(true);
           }
-        current_time = parameters.initial_time;
-        update_constraints();
-        const FunctionAtTime<dim> initial(parameters.initial, current_time);
-        VectorTools::interpolate(mapping(), dofs, initial, state);
-        constraints.distribute(state);
-        ghosted_state = state;
-
-        if constexpr (dynamic)
-          {
-            const FunctionAtTime<dim> initial_v(*parameters.initial_velocity,
-                                                current_time);
-            const VectorFunctionFromTensorFunctionObject<dim> extended(
-              [&initial_v](const Point<dim> &point) {
-                Tensor<1, dim> value;
-                for (unsigned int d = 0; d < dim; ++d)
-                  value[d] = initial_v.value(point, d);
-                return value;
-              },
-              0,
-              dim + 2);
-            VectorTools::interpolate(mapping(), dofs, extended, velocity);
-            ghosted_velocity = velocity;
-          }
+        initialize_state();
 
         // Each refinement cycle starts a new physical time series.
         const std::string series_name =
@@ -1190,6 +1256,265 @@ namespace ImmersX
                                " is below the requested minimum."));
   }
 
+  template <int dim, bool dynamic>
+  void
+  BiotProblem<dim, dynamic>::update_linearization(const double   time,
+                                                  Linearization &system) const
+  {
+    AssertThrow(dynamic && fe,
+                ExcMessage("Initialize dynamic Biot before registering it."));
+    if (system.state && system.time == time)
+      return;
+
+    system.time = numbers::signaling_nan<double>();
+
+    // Duplicate the displacement partition for velocity. Physical test rows
+    // are shifted by nu, leaving the first block for the kinematic equations.
+    using Index        = types::global_dof_index;
+    const Index nu     = block_sizes[0];
+    const auto  column = [nu](const Index index) {
+      return index < nu ? index : index + nu;
+    };
+    const auto         n = fe->n_dofs_per_cell();
+    std::vector<Index> indices(n);
+    const bool         rebuild = !system.state || !parameters.robin_ids.empty();
+    if (rebuild)
+      {
+        auto partitions = owned_blocks;
+        auto ghosts     = relevant_blocks;
+        partitions.insert(partitions.begin(), owned_blocks.front());
+        ghosts.insert(ghosts.begin(), relevant_blocks.front());
+        IndexSet rows(dofs.n_dofs() + nu), local(rows.size());
+        rows.add_indices(owned_blocks[0]);
+        rows.add_indices(owned, nu);
+        local.add_indices(relevant_blocks[0]);
+        local.add_indices(relevant, nu);
+        BlockDynamicSparsityPattern stiffness(ghosts), mass(ghosts);
+        for (const auto i : owned_blocks[0])
+          {
+            stiffness.add(i, i);
+            stiffness.add(i, nu + i);
+            mass.add(i, i);
+          }
+        for (const auto &cell : dofs.active_cell_iterators())
+          if (cell->is_locally_owned())
+            {
+              cell->get_dof_indices(indices);
+              for (const auto i : indices)
+                for (const auto j : indices)
+                  {
+                    stiffness.add(nu + i, column(j));
+                    if (j < nu)
+                      stiffness.add(nu + i, nu + j);
+                    if ((i < nu && j < nu) ||
+                        (i >= nu + block_sizes[1] && j >= nu + block_sizes[1]))
+                      mass.add(nu + i, nu + j);
+                  }
+            }
+        SparsityTools::distribute_sparsity_pattern(stiffness,
+                                                   rows,
+                                                   communicator,
+                                                   local);
+        SparsityTools::distribute_sparsity_pattern(mass,
+                                                   rows,
+                                                   communicator,
+                                                   local);
+        system.state = std::make_shared<MatrixType>();
+        system.rate  = std::make_shared<MatrixType>();
+        system.state->reinit(partitions, stiffness, communicator);
+        system.rate->reinit(partitions, mass, communicator);
+        system.load.reinit(partitions, communicator);
+      }
+
+    AffineConstraints<double> boundary, velocity_data;
+    make_constraints(time, boundary);
+    velocity_data.reinit(owned, relevant);
+    DoFTools::make_hanging_node_constraints(dofs, velocity_data);
+    for (const auto id : parameters.displacement_ids)
+      {
+        const FunctionAtTime<dim> data(
+          select_function<dim>(parameters.velocity_boundary_by_id,
+                               id,
+                               *parameters.velocity_boundary),
+          time);
+        const VectorFunctionFromTensorFunctionObject<dim> extended(
+          [&data](const Point<dim> &point) {
+            Tensor<1, dim> value;
+            for (unsigned int d = 0; d < dim; ++d)
+              value[d] = data.value(point, d);
+            return value;
+          },
+          0,
+          dim + 2);
+        VectorTools::interpolate_boundary_values(mapping(),
+                                                 dofs,
+                                                 id,
+                                                 extended,
+                                                 velocity_data,
+                                                 fe->component_mask(
+                                                   displacement));
+      }
+    velocity_data.close();
+    // Expose the candidate boundary data to interactions on each field.
+    // Displacement and velocity share indices but have different traces.
+    Index offset = 0;
+    for (unsigned int block = 0; block < block_sizes.size(); ++block)
+      {
+        IndexSet mask(dofs.n_dofs());
+        mask.add_range(offset, offset + block_sizes[block]);
+        if (block == 0)
+          system.field_constraints[1] = velocity_data.get_view(mask);
+        system.field_constraints[block == 0 ? 0 : block + 1] =
+          boundary.get_view(mask);
+        offset += block_sizes[block];
+      }
+    system.load = 0.;
+    FEValues<dim>      values(mapping(),
+                         *fe,
+                         *quadrature,
+                         update_values | update_gradients |
+                           update_quadrature_points | update_JxW_values);
+    FEFaceValues<dim>  faces(mapping(),
+                            *fe,
+                            *face_quadrature,
+                            update_values | update_quadrature_points |
+                              update_JxW_values);
+    FullMatrix<double> stiffness(n, n), damping(n, n), mass(n, n);
+    Vector<double>     load(n);
+    unsigned int       invalid_robin = 0;
+    for (const auto &cell : dofs.active_cell_iterators())
+      if (cell->is_locally_owned())
+        {
+          cell->get_dof_indices(indices);
+          values.reinit(cell);
+          const auto                id       = cell->material_id();
+          const auto               &m        = parameters.material(id);
+          const auto                fiber    = m.fiber();
+          const auto                biot     = m.deviatoric_biot();
+          const auto                mobility = m.mobility();
+          const FunctionAtTime<dim> body(
+            select_function<dim>(parameters.body_force_by_id,
+                                 id,
+                                 parameters.body_force),
+            time);
+          const FunctionAtTime<dim> source(
+            select_function<dim>(parameters.source_by_id,
+                                 id,
+                                 parameters.source),
+            time);
+          load      = 0.;
+          stiffness = 0.;
+          damping   = 0.;
+          mass      = 0.;
+          for (const auto q : values.quadrature_point_indices())
+            {
+              const auto    &point  = values.quadrature_point(q);
+              const double   weight = values.JxW(q);
+              Tensor<1, dim> force;
+              for (unsigned int d = 0; d < dim; ++d)
+                force[d] = body.value(point, d);
+              const double injection = source.value(point);
+              for (unsigned int i = 0; i < n; ++i)
+                {
+                  const auto   w = values[displacement].value(i, q);
+                  const double r = values[pore_pressure].value(i, q);
+                  load(i) += weight * (force * w + injection * r);
+                  if (!rebuild)
+                    continue;
+                  const auto e = values[displacement].symmetric_gradient(i, q);
+                  const double z      = values[total_pressure].value(i, q);
+                  const auto   grad_r = values[pore_pressure].gradient(i, q);
+                  for (unsigned int j = 0; j < n; ++j)
+                    {
+                      const auto strain =
+                        values[displacement].symmetric_gradient(j, q);
+                      const double shear = 2. * (deviator(strain) * e);
+                      const double axial = (fiber * strain) * (fiber * e);
+                      const double p     = values[pore_pressure].value(j, q);
+                      const double total = values[total_pressure].value(j, q);
+                      stiffness(i, j) +=
+                        weight *
+                        (m.shear_modulus * shear + m.fiber_modulus * axial -
+                         total * trace(e) - p * (biot * e) -
+                         z * (trace(strain) +
+                              m.bulk_compliance *
+                                (total - m.biot_coefficient * p)) +
+                         grad_r *
+                           (mobility * values[pore_pressure].gradient(j, q)));
+                      damping(i, j) +=
+                        weight *
+                        (m.shear_viscosity * shear + m.fiber_viscosity * axial -
+                         z * m.bulk_compliance * m.bulk_viscosity *
+                           trace(strain) +
+                         r * (m.biot_coefficient * trace(strain) +
+                              biot * strain));
+                      mass(i, j) +=
+                        weight *
+                        (m.density * (w * values[displacement].value(j, q)) +
+                         m.storage * r * p);
+                    }
+                }
+            }
+          invalid_robin |=
+            assemble_boundary(cell, faces, time, -1., stiffness, load, nullptr);
+          for (unsigned int i = 0; i < n; ++i)
+            {
+              const Index row = nu + indices[i];
+              if (boundary.is_constrained(indices[i]))
+                continue;
+              system.load(row) += load(i);
+              if (rebuild)
+                for (unsigned int j = 0; j < n; ++j)
+                  {
+                    const auto index = indices[j];
+                    if (stiffness(i, j) != 0.)
+                      system.state->add(row, column(index), stiffness(i, j));
+                    if (damping(i, j) != 0.)
+                      system.state->add(row, nu + index, damping(i, j));
+                    if (mass(i, j) != 0.)
+                      system.rate->add(row, nu + index, mass(i, j));
+                  }
+            }
+        }
+    robin_detail::assert_valid_boundary_data(invalid_robin, communicator);
+    if (rebuild)
+      for (const auto i : owned_blocks[0])
+        if (!boundary.is_constrained(i))
+          {
+            system.rate->add(i, i, 1.);
+            system.state->add(i, nu + i, -1.);
+          }
+
+    for (const auto &line : boundary.get_lines())
+      if (owned.is_element(line.index))
+        {
+          const auto  i    = line.index;
+          const auto  row  = nu + i;
+          const auto &data = i < nu ? velocity_data : boundary;
+          system.load(row) += data.get_inhomogeneity(i);
+          if (i < nu)
+            system.load(i) += line.inhomogeneity;
+          if (rebuild)
+            {
+              system.state->add(row, row, 1.);
+              if (i < nu)
+                system.state->add(i, i, 1.);
+              for (const auto &entry : line.entries)
+                {
+                  system.state->add(row, nu + entry.first, -entry.second);
+                  if (i < nu)
+                    system.state->add(i, entry.first, -entry.second);
+                }
+            }
+        }
+    if (rebuild)
+      {
+        system.state->compress(VectorOperation::add);
+        system.rate->compress(VectorOperation::add);
+      }
+    system.load.compress(VectorOperation::add);
+    system.time = time;
+  }
   template struct BiotMaterial<2>;
   template struct BiotMaterial<3>;
   template struct BiotParameters<2, false>;

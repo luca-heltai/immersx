@@ -6,22 +6,29 @@ if(_biot_mpiexec)
 endif()
 
 foreach(_target IN LISTS IMMERSX_APPLICATION_TARGETS)
-  if(NOT _target MATCHES "^static_biot(_debug)?$")
+  if(_target MATCHES "^static_biot(_debug)?$")
+    set(_biot_section "Static Biot")
+    set(_biot_app static_biot)
+  elseif(_target MATCHES "^dynamic_biot(_debug)?$")
+    set(_biot_section "Dynamic Biot")
+    set(_biot_app dynamic_biot)
+  else()
     continue()
   endif()
+  string(REPLACE " " "" _suite "${_biot_section}")
   foreach(_case spatial_mms temporal_mms incompressible_3d_mms material_interface_mms simplex_mms)
     foreach(_ranks IN LISTS _biot_ranks)
-      set(_name "ImmersX.StaticBiot.${_target}.${_case}.${_ranks}Rank")
+      set(_name "ImmersX.${_suite}.${_target}.${_case}.${_ranks}Rank")
       set(_dir "${CMAKE_BINARY_DIR}/application_tests/${_name}")
       set(_params "${_dir}/parameters.prm")
       file(MAKE_DIRECTORY "${_dir}")
       file(WRITE "${_params}"
-        "include ${CMAKE_BINARY_DIR}/tutorials/static_biot/${_case}.prm\n"
-        "subsection Static Biot\n  set Output directory = ${_dir}\nend\n")
+        "include ${CMAKE_BINARY_DIR}/tutorials/${_biot_app}/${_case}.prm\n"
+        "subsection ${_biot_section}\n  set Output directory = ${_dir}\nend\n")
       if(_target MATCHES "_debug$" AND _case STREQUAL "incompressible_3d_mms")
         # Keep the 3D convergence check quick with deal.II assertions enabled.
         file(APPEND "${_params}"
-          "subsection Static Biot\n  subsection Refinement\n"
+          "subsection ${_biot_section}\n  subsection Refinement\n"
           "    set Number of refinement cycles = 2\n  end\n"
           "  subsection Time\n    set Number of steps = 1\n  end\nend\n")
       endif()

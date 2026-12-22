@@ -151,26 +151,24 @@ TEST(OutputHandler, BOTH_ReindexedNavierStokesFields)
     problem.locally_relevant_dofs_by_block()[1];
   const auto pressure_id = layout.add_field(std::move(pressure_descriptor));
 
-  const auto velocity = ImmersX::navier_stokes_detail::make_block_field(
-    *space,
-    velocity_id,
-    "velocity",
-    problem.velocity_extractor(),
-    0,
-    problem.velocity_block_size(),
-    problem.locally_owned_dofs_by_block()[0],
-    problem.locally_relevant_dofs_by_block()[0],
-    problem.constraints());
-  const auto pressure = ImmersX::navier_stokes_detail::make_block_field(
-    *space,
-    pressure_id,
-    "pressure",
-    problem.pressure_extractor(),
-    problem.velocity_block_size(),
-    problem.locally_owned_dofs_by_block()[1].size(),
-    problem.locally_owned_dofs_by_block()[1],
-    problem.locally_relevant_dofs_by_block()[1],
-    problem.constraints());
+  const auto velocity =
+    ImmersX::make_block_field(*space,
+                              velocity_id,
+                              "velocity",
+                              problem.velocity_extractor(),
+                              0,
+                              problem.velocity_block_size(),
+                              problem.locally_owned_dofs_by_block()[0],
+                              problem.locally_relevant_dofs_by_block()[0]);
+  const auto pressure =
+    ImmersX::make_block_field(*space,
+                              pressure_id,
+                              "pressure",
+                              problem.pressure_extractor(),
+                              problem.velocity_block_size(),
+                              problem.locally_owned_dofs_by_block()[1].size(),
+                              problem.locally_owned_dofs_by_block()[1],
+                              problem.locally_relevant_dofs_by_block()[1]);
 
   ASSERT_TRUE(velocity.is_reindexed());
   ASSERT_TRUE(pressure.is_reindexed());
