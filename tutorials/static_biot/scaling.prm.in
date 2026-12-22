@@ -1,0 +1,15 @@
+# Fixed 3D mesh for MPI strong scaling with the incompressible MMS.
+include @IMMERSX_BINARY_DIR@/tutorials/static_biot/incompressible_3d_mms.prm
+
+subsection Static Biot
+  set Output directory = @TEST_OUTPUT_DIR@/biot-scaling
+  subsection Domain
+    set Initial refinement = 4
+  end
+  subsection Refinement
+    set Number of refinement cycles = 1
+  end
+  subsection Error
+    set Minimum L2 rates = 0, 0, 0
+  end
+end

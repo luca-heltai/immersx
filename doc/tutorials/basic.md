@@ -9,6 +9,7 @@ Learn scalar and vector finite-element solves, time integration, and flow.
 poisson
 elasticity
 elastodynamics
+static-biot
 liver-material-parameters
 navier-stokes
 ```

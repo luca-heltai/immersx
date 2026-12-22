@@ -1,0 +1,71 @@
+# At x=0.5 the normal Darcy flux is zero and traction is continuous.
+# The shear strain has a jump because the shear modulus doubles.
+# The two materials also have different storage and tangential mobility.
+set dimension = 2
+set space dimension = 2
+
+subsection Static Biot
+  set Dirichlet boundary ids = 1, 3, 4
+  set Robin boundary ids = 2
+  set Pore pressure boundary ids = 1, 2, 3, 4
+  set Rhs material ids = 20
+  set Output directory = @TEST_OUTPUT_DIR@/biot-material-interface
+  set Write VTU = false
+  subsection Domain
+    set Grid generator = @TEST_DATA_DIR@/tests/static_biot_two_materials.msh
+    set Initial refinement = 1
+  end
+  subsection Material properties
+    set Material tags by material id = 20: right
+    subsection default
+      set Biot coefficient = 0.8
+      set Bulk compliance = 0.001
+      set Storage coefficient = 0.1
+      set Transverse mobility = 0.2
+    end
+    subsection right
+      set Shear modulus = 2
+      set Biot coefficient = 0.8
+      set Bulk compliance = 0.001
+      set Storage coefficient = 0.3
+      set Transverse mobility = 0.5
+    end
+  end
+  subsection Functions
+    subsection Initial solution
+      set Function expression = 0; if(x<0.5,x,0.25+0.5*x); 0.8*(1+y^2); 1+y^2
+    end
+    subsection Exact solution
+      set Function expression = 0; (1+t)*if(x<0.5,x,0.25+0.5*x); 0.8*(1+t)*(1+y^2); (1+t)*(1+y^2)
+    end
+    subsection Dirichlet boundary conditions
+      set Function expression = 0; (1+t)*if(x<0.5,x,0.25+0.5*x); 0; (1+t)*(1+y^2)
+    end
+    subsection Right hand side
+      set Function expression = 0; 1.6*y*(1+t)
+    end
+    subsection Robin coefficient
+      set Function expression = 1
+    end
+    subsection Robin boundary conditions 2
+      set Function expression = -0.8*(1+t)*(1+y^2); 1.75*(1+t)
+    end
+    subsection Fluid source
+      set Function expression = 0.1*(1+y^2)-0.4*(1+t)
+    end
+    subsection Fluid source 20
+      set Function expression = 0.3*(1+y^2)-(1+t)
+    end
+  end
+  subsection Time
+    set Number of steps = 2
+  end
+  subsection Refinement
+    set Number of refinement cycles = 3
+  end
+  subsection Error
+    set Compute errors = true
+    set Minimum L2 rates = 0, 1.5, 1.5
+    set Maximum L2 errors = 0.001, 0, 0
+  end
+end
