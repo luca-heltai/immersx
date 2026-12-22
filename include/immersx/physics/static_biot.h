@@ -31,7 +31,7 @@ namespace ImmersX
   template <int dim>
   struct BiotMaterial : ParameterAcceptor
   {
-    explicit BiotMaterial(const std::string &section);
+    explicit BiotMaterial(const std::string &section, bool dynamic = false);
 
     Tensor<1, dim>
     unit_axis(const Tensor<1, dim> &direction) const;
@@ -42,6 +42,10 @@ namespace ImmersX
     SymmetricTensor<2, dim>
     mobility() const;
 
+    double         density         = 1.;
+    double         shear_viscosity = 0.;
+    double         fiber_viscosity = 0.;
+    double         bulk_viscosity  = 0.;
     double         shear_modulus   = 1.;
     double         bulk_compliance = 1e-4;
     double         fiber_modulus   = 0.;
@@ -54,9 +58,9 @@ namespace ImmersX
     Tensor<1, dim> hydraulic_direction;
   };
 
-  /** Input for a mixed quasi-static consolidation problem. */
-  template <int dim>
-  struct StaticBiotParameters : ParameterAcceptor
+  /** Input for a mixed static or dynamic Biot problem. */
+  template <int dim, bool dynamic>
+  struct BiotParameters : ParameterAcceptor
   {
   private:
     // Per-ID overrides may be registered after other parameter acceptors.
@@ -67,7 +71,9 @@ namespace ImmersX
     using FunctionsById =
       std::map<unsigned int, std::unique_ptr<ParsedFunction>>;
 
-    explicit StaticBiotParameters(const std::string &section = "Static Biot/");
+    explicit BiotParameters(const std::string &section = dynamic ?
+                                                           "Dynamic Biot/" :
+                                                           "Static Biot/");
 
     const BiotMaterial<dim> &
     material(types::material_id id) const;
@@ -86,9 +92,9 @@ namespace ImmersX
     bool                  write_vtu            = true;
     unsigned int          output_every_n_steps = 0;
     std::string           output_directory     = ".";
-    std::string           output_name          = "static_biot";
-    std::vector<double>   minimum_rates{0., 0., 0.};
-    std::vector<double>   maximum_errors{0., 0., 0.};
+    std::string         output_name = dynamic ? "dynamic_biot" : "static_biot";
+    std::vector<double> minimum_rates{0., 0., 0.};
+    std::vector<double> maximum_errors{0., 0., 0.};
 
     std::set<types::boundary_id>              displacement_ids{0};
     std::set<types::boundary_id>              pressure_ids{0};
@@ -102,6 +108,7 @@ namespace ImmersX
     std::map<std::string, std::unique_ptr<BiotMaterial<dim>>> materials;
     mutable ParsedFunction body_force, source, dirichlet, traction,
       outward_flux, robin_coefficient, robin_rhs, initial, exact;
+    std::unique_ptr<ParsedFunction> initial_velocity;
     FunctionsById body_force_by_id, source_by_id, dirichlet_by_id,
       traction_by_id, flux_by_id, robin_coefficient_by_id, robin_rhs_by_id;
     unsigned int inner_max_iterations     = 80;
@@ -115,15 +122,15 @@ namespace ImmersX
    * pore pressure. The volume strain is constrained through total pressure.
    * Darcy flux follows from the pore pressure gradient.
    */
-  template <int dim>
-  class StaticBiotProblem
+  template <int dim, bool dynamic>
+  class BiotProblem
   {
   public:
     using VectorType = ImmersXLA::MPI::BlockVector;
     using MatrixType = ImmersXLA::MPI::BlockSparseMatrix;
 
-    explicit StaticBiotProblem(const StaticBiotParameters<dim> &parameters,
-                               MPI_Comm communicator = MPI_COMM_WORLD);
+    explicit BiotProblem(const BiotParameters<dim, dynamic> &parameters,
+                         MPI_Comm communicator = MPI_COMM_WORLD);
 
     void
     run();
@@ -151,7 +158,7 @@ namespace ImmersX
     void
     output_results(const std::string &filename) const;
 
-    const StaticBiotParameters<dim>     &parameters;
+    const BiotParameters<dim, dynamic>  &parameters;
     MPI_Comm                             communicator;
     std::unique_ptr<Domain<dim>>         domain;
     DoFHandler<dim>                      dofs;
@@ -170,10 +177,20 @@ namespace ImmersX
     std::unique_ptr<ImmersXLA::MPI::PreconditionJacobi> total_mass;
     double                                              matrix_step = 0.;
     VectorType         state, ghosted_state, rhs;
+    VectorType         velocity, ghosted_velocity;
     double             current_time = 0.;
     ConditionalOStream pcout;
     TimerOutput        timer;
   };
+
+  template <int dim>
+  using StaticBiotParameters = BiotParameters<dim, false>;
+  template <int dim>
+  using StaticBiotProblem = BiotProblem<dim, false>;
+  template <int dim>
+  using DynamicBiotParameters = BiotParameters<dim, true>;
+  template <int dim>
+  using DynamicBiotProblem = BiotProblem<dim, true>;
 } // namespace ImmersX
 
 #endif
