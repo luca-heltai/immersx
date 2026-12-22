@@ -75,18 +75,6 @@ namespace ImmersX
       const auto found = overrides.find(id);
       return found == overrides.end() ? fallback : *found->second;
     }
-
-    std::string
-    normalize_section(std::string section)
-    {
-      AssertThrow(!section.empty(),
-                  ExcMessage("The Biot subsection must not be empty."));
-      if (section.front() != '/')
-        section.insert(section.begin(), '/');
-      if (section.back() != '/')
-        section.push_back('/');
-      return section;
-    }
   } // namespace
 
   template <int dim>
@@ -162,30 +150,26 @@ namespace ImmersX
 
   template <int dim>
   StaticBiotParameters<dim>::StaticBiotParameters(const std::string &section)
-    : ParameterAcceptor(normalize_section(section))
-    , domain_parameters(domain_subsection(normalize_section(section)))
-    , default_material(normalize_section(section) +
-                       "Material properties/default/")
-    , body_force(normalize_section(section) + "Functions/Right hand side", dim)
-    , source(normalize_section(section) + "Functions/Fluid source", 1)
-    , dirichlet(normalize_section(section) +
-                  "Functions/Dirichlet boundary conditions",
+    : ParameterAcceptor(section)
+    , section_path([this]() {
+      std::string path = "/";
+      for (const auto &name : get_section_path())
+        path += name + "/";
+      return path;
+    }())
+    , domain_parameters(section_path + "Domain")
+    , default_material(section_path + "Material properties/default")
+    , body_force(section_path + "Functions/Right hand side", dim)
+    , source(section_path + "Functions/Fluid source", 1)
+    , dirichlet(section_path + "Functions/Dirichlet boundary conditions",
                 dim + 2)
-    , traction(normalize_section(section) +
-                 "Functions/Neumann boundary conditions",
-               dim)
-    , outward_flux(normalize_section(section) + "Functions/Outward Darcy flux",
-                   1)
-    , robin_coefficient(normalize_section(section) +
-                          "Functions/Robin coefficient",
-                        1)
-    , robin_rhs(normalize_section(section) +
-                  "Functions/Robin boundary conditions",
-                dim)
-    , initial(normalize_section(section) + "Functions/Initial solution",
-              dim + 2)
-    , exact(normalize_section(section) + "Functions/Exact solution", dim + 2)
-    , solver_control(normalize_section(section) + "Solver/Control")
+    , traction(section_path + "Functions/Neumann boundary conditions", dim)
+    , outward_flux(section_path + "Functions/Outward Darcy flux", 1)
+    , robin_coefficient(section_path + "Functions/Robin coefficient", 1)
+    , robin_rhs(section_path + "Functions/Robin boundary conditions", dim)
+    , initial(section_path + "Functions/Initial solution", dim + 2)
+    , exact(section_path + "Functions/Exact solution", dim + 2)
+    , solver_control(section_path + "Solver/Control")
   {
     domain_parameters.initial_refinement = 2;
     domain_parameters.arguments_for_grid = "0: 1: false";
@@ -266,20 +250,19 @@ namespace ImmersX
       "Krylov basis size", krylov_basis_size, "", prm, Patterns::Integer(2));
     leave_subsection();
 
-    const auto base = normalize_section(section);
-    parse_parameters_call_back.connect([this, base]() {
+    parse_parameters_call_back.connect([this]() {
       // Declare overrides before the first parameter pass visits them.
       // Newly registered acceptors are parsed in that same pass.
       this->leave_my_subsection(this->prm);
-      const auto register_functions = [this, &base](const auto &ids,
-                                                    auto       &functions,
-                                                    const auto &fallback,
-                                                    const std::string &name) {
+      const auto register_functions = [this](const auto        &ids,
+                                             auto              &functions,
+                                             const auto        &fallback,
+                                             const std::string &name) {
         for (const auto id : ids)
           if (functions.count(id) == 0)
             {
               auto function = std::make_unique<ParsedFunction>(
-                base + "Functions/" + name + " " + std::to_string(id),
+                section_path + "Functions/" + name + " " + std::to_string(id),
                 static_cast<const Function<dim> &>(fallback).n_components);
               function->set_fallback_configuration_source(&fallback);
               function->enter_my_subsection(this->prm);
@@ -327,7 +310,7 @@ namespace ImmersX
                         ExcMessage("Material tags must name one subsection."));
             materials.emplace(tag,
                               std::make_unique<BiotMaterial<dim>>(
-                                base + "Material properties/" + tag + "/"));
+                                section_path + "Material properties/" + tag));
           }
       this->enter_my_subsection(this->prm);
     });

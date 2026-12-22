@@ -58,11 +58,16 @@ namespace ImmersX
   template <int dim>
   struct StaticBiotParameters : ParameterAcceptor
   {
+  private:
+    // Per-ID overrides may be registered after other parameter acceptors.
+    const std::string section_path;
+
+  public:
     using ParsedFunction = ModulatedParsedFunction<dim>;
     using FunctionsById =
       std::map<unsigned int, std::unique_ptr<ParsedFunction>>;
 
-    explicit StaticBiotParameters(const std::string &section = "/Static Biot/");
+    explicit StaticBiotParameters(const std::string &section = "Static Biot/");
 
     const BiotMaterial<dim> &
     material(types::material_id id) const;

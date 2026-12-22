@@ -14,7 +14,7 @@ namespace
   void
   run(const std::string &input)
   {
-    ImmersX::StaticBiotParameters<dim> parameters;
+    ImmersX::StaticBiotParameters<dim> parameters("/Static Biot/");
     ImmersX::initialize_parameters(input);
     ImmersX::StaticBiotProblem<dim> problem(parameters);
     problem.run();
