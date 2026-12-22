@@ -50,6 +50,8 @@ subsection Elastodynamics
     set Strategy = trapezoidal
     set Policy = number_of_steps
     set Number of time steps = 10
+    set Linear relative tolerance = 1e-10
+    set Linear absolute tolerance = 0
   end
 end
 ```
@@ -59,8 +61,19 @@ linear mechanics. Select `backward_euler` for first-order stepping. To
 prescribe a step length, use `Policy = fixed` and set `Time step`. The last
 step ends at the requested final time. With `Refine time step = true` each
 refinement cycle halves the nominal time step. The adapter writes accepted
-states at the first step endpoint reaching each output time. The default
-`Newton absolute tolerance` for the solid residual is $10^{-12}$.
+states at the first step endpoint reaching each output time.
+
+For a Newton correction $J\delta=b$, the iterative solver uses the target
+$\max(\text{atol},\text{rtol}\,\|b\|_2)$. Set both linear tolerances in
+`Fixed step`. The defaults above give a purely relative test. The separate
+`Newton absolute tolerance` and `Newton relative tolerance` control convergence
+of the whole step. Both default to $10^{-10}$. The solver uses at most
+`Maximum Newton iterations` corrections per step (default 12).
+
+For the trapezoidal rule, `Initial residual tolerance` sets the threshold
+for a backward Euler startup step (default $10^{-10}$). The relative
+`Time comparison tolerance` allows for roundoff when comparing step endpoints
+with the final time and output times. It defaults to 32 times machine epsilon.
 
 Materials are selected under `Elastodynamics/Material properties`. Map mesh
 material ids to named subsections with `Material tags by material id`, for

@@ -199,7 +199,7 @@ namespace
     FlowProblem            flow_problem(MPI_COMM_WORLD);
     TimeIntervalParameters flow_time("/", false);
     FixedStepParameters    fixed_step("/MetricFlowSystem<1, 3>/Fixed step/");
-    fixed_step.offer_theta_method(1.e-10);
+    fixed_step.offer_theta_method();
     fixed_step.time_step_strategy = "trapezoidal";
     fixed_step.number_of_steps    = 10;
     IDAParameters ida_parameters("/MetricFlowSystem<1, 3>/IDA parameters/",

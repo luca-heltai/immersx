@@ -98,7 +98,8 @@ namespace ImmersX
             dealii::ReductionControl &control,
             unsigned int              basis_size = 60)
     {
-      return step(time,
+      return step(steps,
+                  time,
                   dt,
                   theta(),
                   y,
@@ -113,7 +114,9 @@ namespace ImmersX
     unsigned int
     solve(Vector &y, Vector &rate, unsigned int cycle = 0)
     {
-      dealii::ReductionControl control(500, 1.e-13, 1.e-10);
+      dealii::ReductionControl control(500,
+                                       steps.linear_absolute_tolerance,
+                                       steps.linear_relative_tolerance);
       return integrate(interval,
                        steps,
                        cycle,
@@ -150,8 +153,12 @@ namespace ImmersX
       const double count = length / dt;
       AssertThrow(count < std::numeric_limits<unsigned int>::max(),
                   dealii::ExcMessage("Invalid refined time step."));
-      const double eps = 32. * std::numeric_limits<double>::epsilon();
-      const auto   n_steps =
+      const double eps = steps.time_comparison_tolerance;
+      AssertThrow(
+        eps * count < 1.,
+        dealii::ExcMessage(
+          "Time comparison tolerance must be smaller than one time step."));
+      const auto n_steps =
         static_cast<unsigned int>(std::max(1., std::ceil(count * (1. - eps))));
       const double theta       = coefficient(steps);
       const double period      = interval.output_time_interval;
@@ -166,7 +173,7 @@ namespace ImmersX
         {
           auto initial = y;
           evaluate(start, y, rate, initial);
-          if (initial.l2_norm() > 1.e-10)
+          if (initial.l2_norm() > steps.initial_residual_tolerance)
             first = 1.;
         }
       if (write && period > 0.)
@@ -175,13 +182,14 @@ namespace ImmersX
         {
           const double end =
             n == n_steps ? interval.final_time : interval.initial_time + n * dt;
-          step(end,
+          step(steps,
+               end,
                end - start,
                n == 1 ? first : theta,
                y,
                rate,
                steps.newton_absolute_tolerance,
-               1.e-10,
+               steps.newton_relative_tolerance,
                evaluate,
                solve_linear,
                admissible);
@@ -253,16 +261,17 @@ namespace ImmersX
     }
 
     static unsigned int
-    step(double             time,
-         double             dt,
-         double             theta,
-         Vector            &y,
-         Vector            &rate,
-         double             absolute,
-         double             relative,
-         const Residual    &evaluate,
-         const LinearSolve &solve_linear,
-         const Admissible  &admissible)
+    step(const FixedStepParameters &steps,
+         double                     time,
+         double                     dt,
+         double                     theta,
+         Vector                    &y,
+         Vector                    &rate,
+         double                     absolute,
+         double                     relative,
+         const Residual            &evaluate,
+         const LinearSolve         &solve_linear,
+         const Admissible          &admissible)
     {
       AssertThrow(dt > 0., dealii::ExcMessage("Time must increase."));
       const double weight    = 1. / (theta * dt);
@@ -272,7 +281,9 @@ namespace ImmersX
       const double target = std::max(absolute, relative * residual.l2_norm());
       unsigned int iterations = 0;
       unsigned int updates    = 0;
-      for (; updates < 12 && residual.l2_norm() > target; ++updates)
+      for (; updates < steps.maximum_newton_iterations &&
+             residual.l2_norm() > target;
+           ++updates)
         {
           auto correction = y;
           correction      = 0.;
@@ -286,7 +297,7 @@ namespace ImmersX
             {
               damping *= .5;
               AssertThrow(
-                damping >= 1.e-8,
+                damping > 0. && damping >= steps.minimum_newton_damping,
                 dealii::ExcMessage(
                   "Cannot find an admissible Newton trial. Reduce the fixed step."));
               trial = candidate;

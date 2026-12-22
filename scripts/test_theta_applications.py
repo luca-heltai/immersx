@@ -6,6 +6,7 @@
 import argparse
 import csv
 import math
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -36,6 +37,8 @@ subsection Elastodynamics
   set Output directory = {solid}
   subsection Fixed step
     set Strategy = {strategy}
+    set Linear relative tolerance = 2e-8
+    set Linear absolute tolerance = 1e-8
   end
 end
 """
@@ -83,6 +86,12 @@ end
     if result.returncode or f"ThetaMethodAdapter accepted {steps} steps ({strategy})" not in result.stdout:
         raise RuntimeError(result.stdout[-3600:])
     if not has_flow:
+        if args.app == "elastodynamics_adapter":
+            # The first assembled load has norm 0.75 (CN) or 0.375 (BE).
+            # Both targets exceed the independent IDA Krylov cap.
+            target = re.search(r"target ([0-9.eE+-]+) \(theta\)", result.stdout)
+            expected = 1.5e-8 if strategy == "trapezoidal" else 1e-8
+            assert target and math.isclose(float(target[1]), expected), target
         fields = series(solid / "translation.pvd", [0., .01, .02, .025])
         # Backward Euler integrates the right endpoint velocity, including
         # the shortened final step. The trapezoidal rule is exact here.

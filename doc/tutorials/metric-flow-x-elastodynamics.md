@@ -123,6 +123,8 @@ subsection MetricFlowSystem<1, 3>
     set Strategy = trapezoidal
     set Policy = number_of_steps
     set Number of time steps = 40
+    set Linear relative tolerance = 1e-10
+    set Linear absolute tolerance = 0
   end
 end
 ```
@@ -135,14 +137,23 @@ The fixed-step solve reuses the configured linear solver and evaluates
 all coupled equations at the new endpoint. IDA's BDF order, error weights
 and adaptive step controls apply only to IDA.
 
+For each Newton correction $J\delta=b$, the iterative solver uses
+$\max(\text{atol},\text{rtol}\,\|b\|_2)$ with the two linear tolerances
+shown above. These defaults keep the target proportional to small loads.
+A positive absolute tolerance sets a floor. Keep it below the residual
+you need to resolve. IDA's relative Krylov cap does not apply to theta steps.
+
 Crank–Nicolson needs a consistent initial derivative. If the norm of the
-initial residual exceeds $10^{-10}$ the adapter takes one backward Euler
-step before switching to the trapezoidal rule. During Newton iteration the
-solver halves a correction until both cell and trace areas are positive.
+initial residual exceeds `Initial residual tolerance` (default $10^{-10}$),
+the adapter takes one backward Euler step before switching to the
+trapezoidal rule. During Newton iteration the solver halves a correction
+until both cell and trace areas are positive. The step fails if this
+requires a factor below `Minimum Newton damping` (default $10^{-8}$) or
+more than `Maximum Newton iterations` corrections (default 12).
 Newton stops when the residual norm falls below the larger of
-`Newton absolute tolerance` (default $10^{-10}$ for flow) and $10^{-10}$
-times the first residual norm of the step. The norm mixes pressure and
-flow equations. If you rescale the model, check the mass balance in the
+`Newton absolute tolerance` (default $10^{-10}$ for flow) and
+`Newton relative tolerance` (default $10^{-10}$) times the first
+residual norm of the step. The norm mixes pressure and flow equations. If you rescale the model, check the mass balance in the
 CSV and adjust the absolute tolerance under `Fixed step` as needed.
 A failed step stops the simulation. Reduce the fixed step if necessary.
 Output uses accepted step endpoints, including the final time. Align the

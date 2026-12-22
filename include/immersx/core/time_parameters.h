@@ -24,6 +24,7 @@
 #include <immersx/core/ida_tolerance_ramp.h>
 
 #include <algorithm>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -90,9 +91,46 @@ namespace ImmersX
 
     /** Opt in only for applications that also have a native or IDA path. */
     void
-    offer_theta_method(const double absolute_tolerance = 1.e-12)
+    offer_theta_method()
     {
-      newton_absolute_tolerance = absolute_tolerance;
+      add_parameter("Time comparison tolerance",
+                    time_comparison_tolerance,
+                    "Relative allowance for roundoff at step and output times.",
+                    dealii::ParameterAcceptor::prm,
+                    dealii::Patterns::Double(0, 1));
+      add_parameter(
+        "Initial residual tolerance",
+        initial_residual_tolerance,
+        "Use a backward Euler startup step above this residual norm.",
+        dealii::ParameterAcceptor::prm,
+        dealii::Patterns::Double(0));
+      add_parameter("Maximum Newton iterations",
+                    maximum_newton_iterations,
+                    "Maximum number of corrections per theta step.",
+                    dealii::ParameterAcceptor::prm,
+                    dealii::Patterns::Integer(1));
+      add_parameter("Minimum Newton damping",
+                    minimum_newton_damping,
+                    "Smallest accepted fraction of the Newton correction.",
+                    dealii::ParameterAcceptor::prm,
+                    dealii::Patterns::Double(std::numeric_limits<double>::min(),
+                                             1));
+      add_parameter("Linear absolute tolerance",
+                    linear_absolute_tolerance,
+                    "Absolute tolerance for the theta linear residual.",
+                    dealii::ParameterAcceptor::prm,
+                    dealii::Patterns::Double(0));
+      add_parameter("Linear relative tolerance",
+                    linear_relative_tolerance,
+                    "Linear tolerance relative to the right-hand side norm.",
+                    dealii::ParameterAcceptor::prm,
+                    dealii::Patterns::Double(0, 1));
+      add_parameter(
+        "Newton relative tolerance",
+        newton_relative_tolerance,
+        "Tolerance relative to the first residual of the theta step.",
+        dealii::ParameterAcceptor::prm,
+        dealii::Patterns::Double(0, 1));
       add_parameter("Newton absolute tolerance",
                     newton_absolute_tolerance,
                     "Absolute tolerance for the l2 norm of the theta residual.",
@@ -103,13 +141,21 @@ namespace ImmersX
         use_theta_method,
         "Advance the semidiscrete equations with ThetaMethodAdapter.");
     }
-    bool         use_theta_method          = false;
-    double       newton_absolute_tolerance = 1.e-12;
-    double       time_step                 = 1.e-2;
-    unsigned int number_of_steps           = 0;
-    std::string  time_step_policy          = "number_of_steps";
-    std::string  time_step_strategy        = "backward_euler";
-    bool         refine_time_step          = false;
+    bool   use_theta_method          = false;
+    double linear_absolute_tolerance = 0.;
+    double linear_relative_tolerance = 1.e-10;
+    double newton_relative_tolerance = 1.e-10;
+    double newton_absolute_tolerance = 1.e-10;
+    double time_comparison_tolerance =
+      32. * std::numeric_limits<double>::epsilon();
+    double       initial_residual_tolerance = 1.e-10;
+    unsigned int maximum_newton_iterations  = 12;
+    double       minimum_newton_damping     = 1.e-8;
+    double       time_step                  = 1.e-2;
+    unsigned int number_of_steps            = 0;
+    std::string  time_step_policy           = "number_of_steps";
+    std::string  time_step_strategy         = "backward_euler";
+    bool         refine_time_step           = false;
 
     void
     declare_parameters(dealii::ParameterHandler &prm) override
