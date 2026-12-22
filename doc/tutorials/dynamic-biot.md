@@ -47,9 +47,8 @@ also changes sign. Both volumetric strain and shear along the fibers affect
 fluid content through $\alpha=0.85$ and the deviatoric Biot coefficient
 $0.3$. The pulse encounters a stiffer, more viscous material and reflects
 from the clamped end. Motion continues after unloading because the skeleton
-has inertia. Viscous stresses and Darcy flow dissipate energy. Backward Euler
-also damps the motion, so refine the time step before estimating physical
-attenuation from the traces.
+has inertia. Viscous stresses and Darcy flow dissipate energy. The movie uses
+Crank–Nicolson with a time step of $0.01$.
 
 ### Reproduce the movie
 
@@ -75,6 +74,58 @@ pvpython --force-offscreen-rendering tutorials/dynamic_biot/render_pulse.py \
   build/biot-wave build/pulse-frames
 ffmpeg -framerate 15 -i build/pulse-frames/frame.%04d.png \
   -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart build/pulse.mp4
+~~~
+
+## Follow the energy balance
+
+The shaded interval marks the applied load. After $t=0.16$ the total work
+stays constant. The kinetic and elastic energies continue to exchange as
+the wave reflects. Fluid storage and bulk compression account for the two
+smaller curves. The lower panel adds the energy still in the system to
+the energy lost through viscosity and Darcy flow since $t=0$.
+
+![Energy components and cumulative work and losses in the two-material pulse](../_static/dynamic-biot/energy.svg)
+
+At $t=1.5$ the load has done $108.46\times10^{-6}$ units of work.
+The solid and fluid retain $26.63\times10^{-6}$. Viscosity accounts for
+$44.22\times10^{-6}$ and Darcy flow for $39.28\times10^{-6}$. The small
+gap between the top of the stack and the work curve comes from testing
+the volume constraint in the total-pressure space.
+
+For each accepted step the CSV records the change in energy through the
+endpoint values of `energy`. The loss and work columns already contain
+integrals over that step. With $D_n$ the sum of viscous, bulk, Darcy and
+algorithmic losses and $W_n$ the sum of external work and work due to
+changes in spring stiffness, the discrete balance reads
+
+$$
+R_n = E_n-E_{n-1} + D_n - W_n + P_n.
+$$
+
+Here $P_n$ is `projection_work`. The divergence of the displacement
+generally lies outside the total-pressure space. The mixed equations
+therefore give a different volumetric work from integrating the pointwise
+bulk energy change and bulk dissipation. Their signed difference is $P_n$.
+For this pulse its cumulative value is $-1.67\times10^{-6}$.
+The upper panel compares the two contributions before cancellation.
+The lower panel shows `energy_defect` on a much finer scale.
+
+![Per-step energy imbalance, projection work and the remaining discrete defect](../_static/dynamic-biot/energy-defect.svg)
+
+The largest absolute $R_n$ in this four-rank run was $1.54\times10^{-14}$
+or less. The largest absolute `mass_defect` was below $5.7\times10^{-13}$.
+Mass balance compares the change in `fluid_content` with `net_influx`.
+Both balances include reactions on prescribed boundaries, including flow
+through the drain. Crank–Nicolson has zero `algorithmic_loss`. Backward
+Euler adds a nonnegative contribution from the increments of the fields.
+
+The pulse input enables `Write balances` under `Dynamic Biot`. To regenerate
+both figures from the same run, use NumPy, Matplotlib and the
+{download}`plotting script <../../tutorials/dynamic_biot/plot_balances.py>`.
+
+~~~bash
+python3 tutorials/dynamic_biot/plot_balances.py \
+  build/biot-wave/pulse_balances.csv build/pulse-plots
 ~~~
 
 ## Equations and time integration
@@ -110,19 +161,54 @@ left side of the momentum balance. For finite bulk viscosity, setting
 $\chi=0$ enforces incompressibility. A fully clamped incompressible solid
 requires a total-pressure gauge.
 
-The standalone solver uses the same mixed finite element as `static_biot`.
-At each step it substitutes $v_n=(u_n-u_{n-1})/\Delta t$ and
-$\dot v_n=(v_n-v_{n-1})/\Delta t$ in the equations. The volume row is
-divided by $1+\chi\kappa_v/\Delta t$. The mass balance uses the increment
-of $\zeta$ directly. The three-block FGMRES solve includes inertia and viscous
-stiffness in the displacement preconditioner. The accepted velocity is
-written to the `velocity` array.
+The dynamic finite element contains $(u,v,p_T,p)$. Displacement and
+velocity have the same polynomial degree and matching DoFs. Both pressures
+use a degree one lower. Each displacement DoF supplies the equation
+$\dot u_i-v_i=0$. On a prescribed boundary $u_i=g_i(t)$ replaces the
+momentum equation. The integrator determines the velocity there from
+the same kinematic equation as in the interior.
+
+The standalone application uses `ThetaMethodAdapter`. At each endpoint
+it solves $F(t_n,y_n,\dot y_n)=0$ with
+
+$$
+\dot y_n=\frac{y_n-y_{n-1}}{\theta\Delta t}
+          -\frac{1-\theta}{\theta}\dot y_{n-1}.
+$$
+
+With consistent initial data, $\theta=1/2$ gives the trapezoidal rule
+(Crank–Nicolson for this linear system). The mechanical update coincides
+with Newmark at $\beta=1/4$, $\gamma=1/2$. For backward Euler use
+$\theta=1$ by setting `Strategy = backward_euler` under
+`Dynamic Biot/Fixed step`. The default is `trapezoidal`.
+Set `Time/Number of steps` to divide the interval uniformly. A positive
+`Fixed step/Number of time steps` overrides that count. With
+`Fixed step/Policy = fixed`, `Fixed step/Time step` sets the step length
+and the last step ends at the final time.
+
+FGMRES acts on all four fields. In the triangular preconditioner the
+kinematic equation eliminates the velocity increment. For a derivative
+weight $c$, the displacement operator includes $A+cC+c^2 M$, with elastic
+stiffness $A$, viscous stiffness $C$ and solid mass $M$. The inverse
+uses a grad-div contribution, an approximate pressure mass inverse and a
+Darcy solve. The displacement and Darcy solves use CG with algebraic
+multigrid. The adapter supplies $c=1/(\theta\Delta t)$ or IDA's BDF
+coefficient.
 
 Set `Density`, `Shear viscosity`, `Fiber viscosity` and `Bulk viscosity` in
 each `Material properties` subsection. `Functions/Initial velocity` has one
 component per spatial dimension. `Initial solution` and `Exact solution`
 retain the order $(u_1,\ldots,u_d,p_T,p)$. Each refinement cycle starts
 from the prescribed initial data.
+
+`Fixed initial fields` accepts a comma-separated selection of
+`displacement`, `velocity`, `total_pressure` and `pore_pressure`. By default
+only `pore_pressure` stays fixed. Initialization projects the free fields
+onto the volume and algebraic fluid constraints with a least-squares solve.
+For zero compliance it also imposes the velocity divergence constraint.
+Mass solves determine the initial free acceleration and pressure rate.
+One-sided differences supply initial derivatives of moving boundary data.
+Inconsistent locked data or a failed projection stop the solve.
 
 ## Use the IDA adapter
 
@@ -149,21 +235,22 @@ initialize_dynamic_biot_adapter_state(adapter, fields, problem, y, y_dot);
 adapter.solve(y, y_dot);
 ~~~
 
-The adapter exposes `displacement`, `velocity`, `total_pressure` and
-`pore_pressure`. Velocity uses the displacement space. Free kinematic rows
-enforce $\dot u-v=0$. Provide the time derivative of prescribed displacement
-as `Functions/Velocity boundary` or its boundary-ID override. The initial
-velocity supplies $\dot u$. The helper initializes the remaining rates to
-zero. For nonstationary initial data, supply consistent acceleration and
-pressure rates or configure IDA's initial correction. Read accepted fields
-through `adapter.field(y, fields.fields().velocity)` and its counterparts.
+Read the four fields through the handle, for example
+`adapter.field(y, fields.fields().velocity)`. Candidate residuals and
+Jacobians leave the problem's accepted state unchanged. To use the same
+composition with fixed steps, include `immersx/core/theta_method_adapter.h`,
+use `ThetaMethodAdapter` with the same template arguments and pass
+`*parameters.fixed_step` in place of `controls`. Set a positive
+`Number of time steps` or select a fixed step length before calling
+`solve`. Add other contributors before creating the state vectors.
 
-At a candidate time the contributor evaluates $F=A(t)y+M\dot y-f(t)$ and
-registers $A=\partial_y F$ and $M=\partial_{\dot y}F$ separately. The
-adapter forms the Newton matrix. Boundary equations are algebraic. The
-total pressure has no time derivative, and the pore-pressure rate enters
-through storage. The standalone `Time/Number of steps` controls backward
-Euler. IDA uses `Time interval` and `IDA` parameters.
+The contributor registers $F=A(t)y+M\dot y-f(t)$ and exposes both partial
+derivatives separately. The adapter forms the Newton matrix. Total
+pressure is algebraic. The pore-pressure rate enters through storage.
+IDA uses `Time interval` and `IDA` parameters. With a moving displacement
+trace, changes of BDF step size affect the velocity obtained by discrete
+differentiation. Check convergence of the pressure as well as displacement
+when choosing a maximum step size.
 
 ## Verify the discretization
 
@@ -182,4 +269,5 @@ ctest --test-dir build -R '^ImmersX\.DynamicBiot\.' --output-on-failure
 
 The CSV reports errors and refinement rates for the three primary fields.
 In the temporal test the exact solution is affine in space. Refining only
-the time step gives first-order convergence for all three fields.
+the time step with the default scheme gives second-order convergence for
+all three fields.
