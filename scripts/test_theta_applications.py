@@ -48,8 +48,14 @@ subsection Elastodynamics
     set Initial refinement = 0
   end
 end
+subsection MetricFlowX vessel wall lift
+  subsection Cross section
+    set Refinement level = 0
+    set Number of points = 3
+  end
+end
 """
-        end = 0.002 if coupled else 0.0001
+        end = 0.001 if coupled else 0.0001
         text += f"""
 subsection MetricFlowSystem<1, 3>
   set Output directory = {flow}
@@ -60,7 +66,7 @@ subsection MetricFlowSystem<1, 3>
   end
   subsection Fixed step
     set Use theta method = true
-    set Number of time steps = 4
+    set Number of time steps = 2
     set Strategy = {strategy}
   end
 end
@@ -73,7 +79,7 @@ end
     result = subprocess.run(command, cwd=folder, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
     (args.output / (strategy + ".log")).write_text(result.stdout)
-    steps = 4 if has_flow else 3
+    steps = 2 if has_flow else 3
     if result.returncode or f"ThetaMethodAdapter accepted {steps} steps ({strategy})" not in result.stdout:
         raise RuntimeError(result.stdout[-3600:])
     if not has_flow:
@@ -87,11 +93,21 @@ end
         return
     with (flow / "mass.csv").open() as stream:
         rows = list(csv.DictReader(stream))
-    assert rows and math.isclose(float(rows[-1]["t"]), end), rows
+    times = [0., end/2, end]
+    assert len(rows) == len(times), rows
+    for row, time in zip(rows, times):
+        assert math.isclose(float(row["t"]), time, abs_tol=1e-14)
+        assert abs(float(row["imbalance"])) < 1e-14, row
     assert all(float(row["total_volume"]) > 0 for row in rows)
     assert any(abs(float(row["net_flux"])) > 1e-16 for row in rows)
+    # The first step may use backward Euler to establish consistent rates.
+    # Check the requested quadrature on the next step using boundary fluxes.
+    change = float(rows[2]["total_volume"]) - float(rows[1]["total_volume"])
+    flux = float(rows[2]["net_flux"])
+    if strategy == "trapezoidal":
+        flux = (flux + float(rows[1]["net_flux"])) / 2
+    assert math.isclose(change, end/2 * flux, abs_tol=1e-17), rows
     if coupled:
-        times = [0., .001, .002]
         for path, field in [(solid / "solid.pvd", "displacement"),
                             (flow / "pressure_jump.pvd", "pressure_jump")]:
             assert max(map(abs, series(path, times)[field])) > 0

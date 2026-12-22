@@ -139,6 +139,11 @@ Crank–Nicolson needs a consistent initial derivative. If the norm of the
 initial residual exceeds $10^{-10}$ the adapter takes one backward Euler
 step before switching to the trapezoidal rule. During Newton iteration the
 solver halves a correction until both cell and trace areas are positive.
+Newton stops when the residual norm falls below the larger of
+`Newton absolute tolerance` (default $10^{-10}$ for flow) and $10^{-10}$
+times the first residual norm of the step. The norm mixes pressure and
+flow equations. If you rescale the model, check the mass balance in the
+CSV and adjust the absolute tolerance under `Fixed step` as needed.
 A failed step stops the simulation. Reduce the fixed step if necessary.
 Output uses accepted step endpoints, including the final time. Align the
 step length with the output period to sample at the requested times.

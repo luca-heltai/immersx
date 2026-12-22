@@ -90,19 +90,26 @@ namespace ImmersX
 
     /** Opt in only for applications that also have a native or IDA path. */
     void
-    offer_theta_method()
+    offer_theta_method(const double absolute_tolerance = 1.e-12)
     {
+      newton_absolute_tolerance = absolute_tolerance;
+      add_parameter("Newton absolute tolerance",
+                    newton_absolute_tolerance,
+                    "Absolute tolerance for the l2 norm of the theta residual.",
+                    dealii::ParameterAcceptor::prm,
+                    dealii::Patterns::Double(0));
       add_parameter(
         "Use theta method",
         use_theta_method,
         "Advance the semidiscrete equations with ThetaMethodAdapter.");
     }
-    bool         use_theta_method   = false;
-    double       time_step          = 1.e-2;
-    unsigned int number_of_steps    = 0;
-    std::string  time_step_policy   = "number_of_steps";
-    std::string  time_step_strategy = "backward_euler";
-    bool         refine_time_step   = false;
+    bool         use_theta_method          = false;
+    double       newton_absolute_tolerance = 1.e-12;
+    double       time_step                 = 1.e-2;
+    unsigned int number_of_steps           = 0;
+    std::string  time_step_policy          = "number_of_steps";
+    std::string  time_step_strategy        = "backward_euler";
+    bool         refine_time_step          = false;
 
     void
     declare_parameters(dealii::ParameterHandler &prm) override

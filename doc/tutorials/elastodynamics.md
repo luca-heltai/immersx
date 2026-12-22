@@ -59,7 +59,8 @@ linear mechanics. Select `backward_euler` for first-order stepping. To
 prescribe a step length, use `Policy = fixed` and set `Time step`. The last
 step ends at the requested final time. With `Refine time step = true` each
 refinement cycle halves the nominal time step. The adapter writes accepted
-states at the first step endpoint reaching each output time.
+states at the first step endpoint reaching each output time. The default
+`Newton absolute tolerance` for the solid residual is $10^{-12}$.
 
 Materials are selected under `Elastodynamics/Material properties`. Map mesh
 material ids to named subsections with `Material tags by material id`, for

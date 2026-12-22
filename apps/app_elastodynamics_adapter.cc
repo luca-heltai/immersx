@@ -90,7 +90,8 @@ namespace
                                adapter.field(state, fields.fields().velocity),
                                time,
                                step);
-          if (parameters.time_parameters.output_time_interval > 0.)
+          if (!parameters.fixed_step_parameters.use_theta_method ||
+              parameters.time_parameters.output_time_interval > 0.)
             problem.output_results();
           (void)step;
           (void)state_dot;

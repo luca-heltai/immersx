@@ -145,9 +145,10 @@ namespace ImmersX
       const double dt =
         std::ldexp(fixed ? steps.time_step : length / steps.number_of_steps,
                    steps.refine_time_step ? -static_cast<int>(cycle) : 0);
+      AssertThrow(std::isfinite(dt) && dt > 0.,
+                  dealii::ExcMessage("Invalid refined time step."));
       const double count = length / dt;
-      AssertThrow(std::isfinite(dt) && dt > 0. &&
-                    count < std::numeric_limits<unsigned int>::max(),
+      AssertThrow(count < std::numeric_limits<unsigned int>::max(),
                   dealii::ExcMessage("Invalid refined time step."));
       const double eps = 32. * std::numeric_limits<double>::epsilon();
       const auto   n_steps =
@@ -179,7 +180,7 @@ namespace ImmersX
                n == 1 ? first : theta,
                y,
                rate,
-               1.e-12,
+               steps.newton_absolute_tolerance,
                1.e-10,
                evaluate,
                solve_linear,
@@ -270,7 +271,8 @@ namespace ImmersX
       evaluate(time, candidate, derivative, residual);
       const double target = std::max(absolute, relative * residual.l2_norm());
       unsigned int iterations = 0;
-      for (unsigned int k = 0; k < 12 && residual.l2_norm() > target; ++k)
+      unsigned int updates    = 0;
+      for (; updates < 12 && residual.l2_norm() > target; ++updates)
         {
           auto correction = y;
           correction      = 0.;
@@ -296,7 +298,7 @@ namespace ImmersX
         }
       const double norm = residual.l2_norm();
       AssertThrow(std::isfinite(norm) && norm <= target,
-                  dealii::SolverControl::NoConvergence(iterations, norm));
+                  dealii::SolverControl::NoConvergence(updates, norm));
       y    = candidate;
       rate = derivative;
       return iterations;

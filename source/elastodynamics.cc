@@ -1766,7 +1766,7 @@ namespace ImmersX
       {
         using Global = ImmersXLA::MPI::BlockVector;
         ThetaMethodAdapter<VectorType, Global> adapter(
-          par.time_parameters, par.fixed_step_parameters, MPI_COMM_WORLD);
+          par.time_parameters, par.fixed_step_parameters, mpi_communicator);
         const auto fields = adapter.add(*this, "elastodynamics");
         auto       state = adapter.make_state(), rate = adapter.make_state();
         initialize_elastodynamics_adapter_state(
