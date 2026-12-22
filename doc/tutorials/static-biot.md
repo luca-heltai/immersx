@@ -2,6 +2,83 @@
 
 `static_biot` solves small-strain consolidation on a two- or three-dimensional domain. It uses displacement $u$, total pressure $p_T$, and pore pressure $p$. The total pressure is positive in compression. The mixed displacement and total pressure pair handles small drained bulk compliance, including zero compliance when the mechanical boundary conditions fix the pressure reference or a gauge is supplied.
 
+## Inject fluid into two anisotropic materials
+
+A short fluid pulse enters an initially unpressurized, saturated square. Two
+nearly incompressible materials meet at $x=0.5$. The solid is clamped along
+the exterior. The right edge is drained at $p=0$, and the other edges are
+sealed. A smooth source centered at $(0.22,0.36)$ injects fluid until
+$t=0.45$. The simulation continues to $t=2$ so that the fluid can redistribute
+and drain. The coordinates, time, and coefficients are dimensionless.
+
+| Material | Region | Shear modulus $\mu$ | Fiber modulus $\gamma$ | Hydraulic axis | $K_\parallel$ | $K_\perp$ | $c_0$ |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: |
+| 10 | Left | 1 | 1 | $+45^\circ$ | 0.1 | 0.003 | 0.2 |
+| 20 | Right | 2.5 | 4 | $-45^\circ$ | 0.04 | 0.004 | 0.3 |
+
+The fiber and hydraulic axes coincide in each material in this example. Both
+materials have drained bulk compliance $\chi=0.005$ and scalar Biot coefficient
+$\alpha=0.85$. Injection raises the pore pressure and loads the solid through
+the Biot coupling, allowing local deformation within the clamped boundary.
+Darcy flux $\boldsymbol q=-\mathcal K\nabla p$ responds more strongly to
+pressure gradients along the hydraulic axis. The region of elevated pressure
+elongates along the rising diagonal in material 10. As it spreads into
+material 20, the contours turn toward the falling diagonal. The right edge
+remains at zero pressure as the pulse dissipates.
+
+The movie compares the two simulations on a shared pore-pressure scale.
+The vertical line marks the material interface. The control uses
+$\mathcal K=\sqrt{K_\parallel K_\perp}\,I$ in each material, which preserves
+the determinant of the 2D mobility tensor. The elastic tensors, storage,
+source, and boundary conditions are the same in both runs. In the control
+the pressure spreads more evenly around the source and still feels the
+material interface and the drain.
+
+~~~{raw} html
+<video controls playsinline preload="metadata" width="1120" style="max-width: 100%; height: auto;"
+       poster="../_static/static-biot/anisotropic-injection.png"
+       aria-label="Pore pressure during fluid injection and drainage, with anisotropic and isotropic mobility">
+  <source src="../_static/static-biot/anisotropic-injection.mp4" type="video/mp4">
+</video>
+~~~
+
+[Download the MP4](../_static/static-biot/anisotropic-injection.mp4).
+
+### Run the simulations and regenerate the movie
+
+Run both parameter files from a configured build. The template for the
+isotropic run includes the anisotropic case and overrides the two mobility
+eigenvalues in each material.
+
+~~~bash
+cmake --build build --target static_biot
+mpirun -np 4 build/static_biot build/tutorials/static_biot/anisotropic_injection.prm
+mpirun -np 4 build/static_biot build/tutorials/static_biot/isotropic_injection.prm
+~~~
+
+Both runs save 81 states in `build/biot-injection`. The two indexes
+`anisotropic.pvd` and `isotropic.pvd` reference the corresponding VTU files.
+With `Write VTU = true`, a positive `Output every n steps` writes every
+$n$th step as well as the initial and final states. Each refinement cycle
+has its own series. The default value of zero writes one final VTU per cycle.
+
+Open {download}`anisotropic_injection.pvsm <../../tutorials/static_biot/anisotropic_injection.pvsm>`
+with **File → Load State** in ParaView. Select **Search files under specified
+directory** and point ParaView to `build/biot-injection`. Use **File → Save
+Animation** to export the scene.
+
+For a command-line export, keep the state and
+{download}`render_anisotropic_injection.py <../../tutorials/static_biot/render_anisotropic_injection.py>`
+in the same directory. To reproduce the embedded video at 12 frames per
+second, export PNGs with ParaView 6.1 and encode them with FFmpeg.
+
+~~~bash
+pvpython --force-offscreen-rendering tutorials/static_biot/render_anisotropic_injection.py \
+  build/biot-injection build/biot-frames
+ffmpeg -framerate 12 -i build/biot-frames/frame.%04d.png \
+  -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart build/anisotropic-injection.mp4
+~~~
+
 ## Run a convergence study
 
 Build the application and pass it a generated parameter file. There is also a `static_biot_debug` target in Debug builds.
