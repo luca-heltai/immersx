@@ -201,6 +201,10 @@ namespace ImmersX
     add_parameter("Output directory", output_directory);
     add_parameter("Output name", output_name);
     add_parameter("Write VTU", write_vtu);
+    add_parameter("Output every n steps",
+                  output_every_n_steps,
+                  "Write a PVD series including the initial and final states. "
+                  "Zero writes only the final VTU of each refinement cycle.");
 
     enter_subsection("Material properties");
     add_parameter("Material tags by material id", material_tags);
@@ -850,7 +854,7 @@ namespace ImmersX
 
   template <int dim>
   void
-  StaticBiotProblem<dim>::output_results(const unsigned int cycle) const
+  StaticBiotProblem<dim>::output_results(const std::string &filename) const
   {
     DataOut<dim> output;
     output.attach_dof_handler(dofs);
@@ -881,10 +885,9 @@ namespace ImmersX
     flags.time = current_time;
     output.set_flags(flags);
     output.build_patches(mapping());
-    const auto filename =
-      std::filesystem::path(parameters.output_directory) /
-      (parameters.output_name + "_" + std::to_string(cycle) + ".vtu");
-    output.write_vtu_in_parallel(filename.string(), communicator);
+    const auto path =
+      std::filesystem::path(parameters.output_directory) / filename;
+    output.write_vtu_in_parallel(path.string(), communicator);
   }
 
   template <int dim>
@@ -923,8 +926,11 @@ namespace ImmersX
 
     const bool output_rank =
       Utilities::MPI::this_mpi_process(communicator) == 0;
+    const bool write_series =
+      parameters.write_vtu && parameters.output_every_n_steps > 0;
+    const std::filesystem::path output_directory(parameters.output_directory);
     if (parameters.compute_errors || parameters.write_vtu)
-      std::filesystem::create_directories(parameters.output_directory);
+      std::filesystem::create_directories(output_directory);
     std::ofstream table;
     if (output_rank && parameters.compute_errors)
       {
@@ -981,14 +987,48 @@ namespace ImmersX
         constraints.distribute(state);
         ghosted_state = state;
 
+        // Each refinement cycle starts a new physical time series.
+        const std::string series_name =
+          parameters.refinement_cycles == 1 ?
+            parameters.output_name :
+            parameters.output_name + "_cycle_" + std::to_string(cycle);
+        std::vector<std::pair<double, std::string>> output_records;
+        const auto write_step = [&](const unsigned int n) {
+          const auto filename = series_name + "_" + std::to_string(n) + ".vtu";
+          output_results(filename);
+          if (output_rank)
+            output_records.emplace_back(current_time, filename);
+        };
+        if (write_series)
+          write_step(0);
+
         const double step =
           (parameters.final_time - parameters.initial_time) / steps;
         unsigned int iterations = 0;
         for (unsigned int n = 1; n <= steps; ++n)
           {
-            current_time = parameters.initial_time + n * step;
+            current_time = n == steps ? parameters.final_time :
+                                        parameters.initial_time + n * step;
             assemble_step(step);
             iterations = std::max(iterations, solve_step());
+            if (write_series &&
+                (n % parameters.output_every_n_steps == 0 || n == steps))
+              write_step(n);
+          }
+
+        if (write_series)
+          {
+            unsigned int failed = 0;
+            if (output_rank)
+              {
+                std::ofstream pvd(output_directory / (series_name + ".pvd"));
+                pvd << std::setprecision(17);
+                DataOutBase::write_pvd_record(pvd, output_records);
+                pvd.close();
+                failed = pvd.fail();
+              }
+            AssertThrow(Utilities::MPI::max(failed, communicator) == 0,
+                        ExcMessage("Could not write the PVD time series."));
           }
 
         const auto   cells = domain->triangulation().n_global_active_cells();
@@ -1015,8 +1055,9 @@ namespace ImmersX
                 table << '\n';
               }
           }
-        if (parameters.write_vtu)
-          output_results(cycle);
+        if (parameters.write_vtu && !write_series)
+          output_results(parameters.output_name + "_" + std::to_string(cycle) +
+                         ".vtu");
       }
 
     timer.print_summary();

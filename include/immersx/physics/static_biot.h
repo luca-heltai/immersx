@@ -73,19 +73,20 @@ namespace ImmersX
     material(types::material_id id) const;
 
     DomainParameters<dim> domain_parameters;
-    unsigned int          fe_degree          = 2;
-    unsigned int          quadrature_order   = 0;
-    unsigned int          refinement_cycles  = 1;
-    std::string           refinement         = "space";
-    double                initial_time       = 0.;
-    double                final_time         = 1.;
-    unsigned int          time_steps         = 1;
-    bool                  fix_total_pressure = false;
-    bool                  fix_pore_pressure  = false;
-    bool                  compute_errors     = false;
-    bool                  write_vtu          = true;
-    std::string           output_directory   = ".";
-    std::string           output_name        = "static_biot";
+    unsigned int          fe_degree            = 2;
+    unsigned int          quadrature_order     = 0;
+    unsigned int          refinement_cycles    = 1;
+    std::string           refinement           = "space";
+    double                initial_time         = 0.;
+    double                final_time           = 1.;
+    unsigned int          time_steps           = 1;
+    bool                  fix_total_pressure   = false;
+    bool                  fix_pore_pressure    = false;
+    bool                  compute_errors       = false;
+    bool                  write_vtu            = true;
+    unsigned int          output_every_n_steps = 0;
+    std::string           output_directory     = ".";
+    std::string           output_name          = "static_biot";
     std::vector<double>   minimum_rates{0., 0., 0.};
     std::vector<double>   maximum_errors{0., 0., 0.};
 
@@ -148,7 +149,7 @@ namespace ImmersX
     std::array<double, 5>
     compute_errors() const;
     void
-    output_results(unsigned int cycle) const;
+    output_results(const std::string &filename) const;
 
     const StaticBiotParameters<dim>     &parameters;
     MPI_Comm                             communicator;
