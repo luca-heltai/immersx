@@ -185,6 +185,114 @@ TEST(DynamicBiotAdapter, BOTH_MovingBoundaryAndJacobians)
   EXPECT_LT(kin.l2_norm(), 1.e-8);
   EXPECT_GT(theta.field(state, second.fields().velocity).l2_norm(), 1.e-3);
 }
+
+// Two sealed unit squares exchange fluid with unit conductance. Inject one
+// unit per unit time into the first. For uniform pressure and unit storage,
+// the sum satisfies s'=1 and the difference satisfies d'=1-2d.
+TEST(DynamicBiotAdapter, BOTH_ConservativeExchange)
+{
+  using Block  = ImmersXLA::MPI::Vector;
+  using Vector = ImmersXLA::MPI::BlockVector;
+  ParameterAcceptor::clear();
+  DynamicBiotParameters<2> a("/Left/"), b("/Right/");
+  TimeIntervalParameters   interval;
+  IDAParameters            ida;
+  initialize_parameters_from_string(R"(
+    subsection Left
+      set Pore pressure boundary ids =
+      set Flux boundary ids = 0
+      subsection Material properties
+        subsection default
+          set Storage coefficient = 1
+          set Bulk compliance = 0.001
+        end
+      end
+      subsection Functions
+        subsection Fluid source
+          set Function expression = 1
+        end
+      end
+      subsection Domain
+        set Initial refinement = 1
+      end
+    end
+    subsection Right
+      set Pore pressure boundary ids =
+      set Flux boundary ids = 0
+      subsection Material properties
+        subsection default
+          set Storage coefficient = 1
+          set Bulk compliance = 0.001
+        end
+      end
+      subsection Domain
+        set Initial refinement = 1
+      end
+    end
+  )");
+  interval.final_time           = .2;
+  interval.output_time_interval = .1;
+  ida.maximum_order             = 4;
+  ida.absolute_tolerance        = 1.e-10;
+  ida.relative_tolerance        = 1.e-8;
+  DynamicBiotProblem<2> left_problem(a), right_problem(b);
+  left_problem.initialize();
+  right_problem.initialize();
+  DynamicBiotProblem<2>::Linearization sys;
+  left_problem.update_linearization(0., sys);
+  // Reuse the assembled storage mass matrix on the identical grids.
+  auto test = [&](auto &adapter, double difference, double tol) {
+    const auto left  = adapter.add(left_problem, "left"),
+               right = adapter.add(right_problem, "right");
+    auto p           = left.fields().pore_pressure.id(),
+         q           = right.fields().pore_pressure.id();
+    adapter.add(
+      [&](auto &builder) {
+        using Model = typename std::decay_t<decltype(builder)>::Model;
+        auto       mass_matrix = builder.matrix_operator(sys.rate->block(3, 3));
+        const auto insert      = [&](FieldId i, FieldId j) {
+          builder.term(i, "exchange")
+            .residual([=](const auto &ctx) {
+              return mass_matrix.view * ctx.state(i) -
+                     mass_matrix.view * ctx.state(j);
+            })
+            .state(i, mass_matrix)
+            .state(j, typename Model::OperatorFactory([=](const auto &) {
+                     return -1. * mass_matrix.view;
+                   }));
+        };
+        insert(p, q);
+        insert(q, p);
+        return std::make_pair(p, q);
+      },
+      "coupling");
+    auto y = adapter.make_state(), r = adapter.make_state();
+    initialize_dynamic_biot_adapter_state(adapter, left, left_problem, y, r);
+    initialize_dynamic_biot_adapter_state(adapter, right, right_problem, y, r);
+    adapter.solve(y, r);
+    auto mass = adapter.field(y, p), delta = mass;
+    mass += adapter.field(y, q);
+    mass.add(-interval.final_time);
+    delta -= adapter.field(y, q);
+    delta.add(-difference);
+    EXPECT_GT(adapter.field(y, q).l2_norm(), .01);
+    EXPECT_LT(mass.l2_norm(), tol);
+    EXPECT_LT(delta.l2_norm(), tol);
+  };
+  auto &step           = *a.fixed_step;
+  step.number_of_steps = 10;
+  const double dt      = interval.final_time / step.number_of_steps;
+  for (std::string method : {"trapezoidal", "backward_euler"})
+    {
+      step.time_step_strategy = method;
+      double factor =
+        method == "trapezoidal" ? (1. - dt) / (1. + dt) : 1. / (1. + 2. * dt);
+      ThetaMethodAdapter<Block, Vector> adapter(interval, step, MPI_COMM_WORLD);
+      test(adapter, .5 * (1. - std::pow(factor, step.number_of_steps)), 1.e-8);
+    }
+  IDAAdapter<Block, Vector> adaptive(interval, ida, MPI_COMM_WORLD);
+  test(adaptive, .5 * (1. - std::exp(-2. * interval.final_time)), 1.e-7);
+}
 #endif
 
 TEST(DynamicBiotAdapter, BOTH_ConsistentInitialFields)
