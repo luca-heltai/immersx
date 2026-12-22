@@ -88,6 +88,16 @@ namespace ImmersX
       , expose_parameters_(expose_parameters)
     {}
 
+    /** Opt in only for applications that also have a native or IDA path. */
+    void
+    offer_theta_method()
+    {
+      add_parameter(
+        "Use theta method",
+        use_theta_method,
+        "Advance the semidiscrete equations with ThetaMethodAdapter.");
+    }
+    bool         use_theta_method   = false;
     double       time_step          = 1.e-2;
     unsigned int number_of_steps    = 0;
     std::string  time_step_policy   = "number_of_steps";

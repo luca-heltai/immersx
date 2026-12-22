@@ -2,9 +2,9 @@
 
 This tutorial adds time dependence to the static elasticity problem. It
 introduces displacement and velocity as state fields. The `elastodynamics`
-executable uses fixed-step backward Euler or trapezoidal integration;
-`elastodynamics_adapter` uses `IDAAdapter` to solve the residual
-`F(t, y, ydot) = 0`.
+executable defaults to its native fixed-step solver. The
+`elastodynamics_adapter` executable defaults to adaptive IDA. Both can
+advance the same displacement and velocity residuals with `ThetaMethodAdapter`.
 
 The executable is `elastodynamics`, from `apps/app_elastodynamics.cc`. The
 canonical 2D input is `tutorials/elastodynamics/strong_dirichlet.prm.in`:
@@ -33,12 +33,33 @@ The physical model exposes separate mass, stiffness, and damping operators.
 The adapter application registers the Problem directly with `IDAAdapter`,
 marks both displacement and velocity as differential Fields, and installs an accepted
 output callback. `initial_acceleration()` supplies a physically consistent
-initial derivative; `accept_state()` updates the Problem only after IDA has
-accepted or interpolated a state. Solver-neutral residual and
+initial derivative. The output callback uses `accept_state()` to update the
+Problem at output times. Solver-neutral residual and
 execution-adapter concepts are described in
 [Architecture concepts](../concepts/architecture).
 The larger convergence cases remain in `tutorials/elastodynamics/` and are
 listed in the [verification reference](../reference/verification).
+
+To run either executable with the theta method, set these entries in the
+existing `Elastodynamics/Fixed step` section.
+
+```text
+subsection Elastodynamics
+  subsection Fixed step
+    set Use theta method = true
+    set Strategy = trapezoidal
+    set Policy = number_of_steps
+    set Number of time steps = 10
+  end
+end
+```
+
+The trapezoidal rule gives the average-acceleration Newmark update for
+linear mechanics. Select `backward_euler` for first-order stepping. To
+prescribe a step length, use `Policy = fixed` and set `Time step`. The last
+step ends at the requested final time. With `Refine time step = true` each
+refinement cycle halves the nominal time step. The adapter writes accepted
+states at the first step endpoint reaching each output time.
 
 Materials are selected under `Elastodynamics/Material properties`. Map mesh
 material ids to named subsections with `Material tags by material id`, for

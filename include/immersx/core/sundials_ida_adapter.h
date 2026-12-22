@@ -26,6 +26,7 @@
 
 #include <immersx/core/detail/execution_composition.h>
 #include <immersx/core/problem_handle.h>
+#include <immersx/core/theta_method_adapter.h>
 #include <immersx/core/time_parameters.h>
 
 #include <algorithm>
@@ -1045,6 +1046,52 @@ namespace ImmersX
                                   time,
                                   &snapshot->linearization);
       make_steady_function_scaling(blocks, characteristics, scaling);
+    }
+
+    /** Reuse the registered equations, Jacobian solver and output callback.
+     * ThetaMethodAdapter owns the steps. IDA never advances or interpolates.
+     */
+    unsigned int
+    solve_with_theta(GlobalVectorType          &state,
+                     GlobalVectorType          &rate,
+                     const FixedStepParameters &steps,
+                     unsigned int               cycle    = 0,
+                     const GlobalVectorType    *positive = nullptr)
+    {
+      auto      &backend      = solver();
+      const auto solve_linear = [&](double                  time,
+                                    const GlobalVectorType &y,
+                                    const GlobalVectorType &ydot,
+                                    double                  weight,
+                                    const GlobalVectorType &rhs,
+                                    GlobalVectorType       &dst) {
+        backend.setup_jacobian(time, y, ydot, weight);
+        backend.solve_with_jacobian(rhs, dst, 1.e-10 * rhs.l2_norm());
+        return 0u;
+      };
+      using Theta = ThetaMethodAdapter<FieldVectorType, GlobalVectorType>;
+      typename Theta::Admissible admissible;
+      if (positive)
+        admissible = [this, positive](const GlobalVectorType &trial) {
+          unsigned int invalid = 0;
+          for (const auto i : positive->locally_owned_elements())
+            if ((*positive)[i] > 0. && !(trial[i] > 0.))
+              invalid = 1;
+          return dealii::Utilities::MPI::max(invalid,
+                                             composition_.communicator()) == 0;
+        };
+      const auto count = Theta::integrate(time_parameters_,
+                                          steps,
+                                          cycle,
+                                          state,
+                                          rate,
+                                          backend.residual,
+                                          solve_linear,
+                                          output_,
+                                          admissible);
+      pcout << "ThetaMethodAdapter accepted " << count << " steps ("
+            << steps.time_step_strategy << ")." << std::endl;
+      return count;
     }
 
     unsigned int
