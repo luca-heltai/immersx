@@ -3,6 +3,7 @@ set dimension = 2
 set space dimension = 2
 
 subsection Dynamic Biot
+  set Write balances = true
   set Dirichlet boundary ids = 2
   set Neumann boundary ids = 1
   set Pore pressure boundary ids = 4

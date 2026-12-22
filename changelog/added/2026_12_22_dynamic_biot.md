@@ -1,3 +1,3 @@
 PR: #552
 
-- Add the distributed `dynamic_biot` application for solid inertia and Kelvin–Voigt damping in the three-field Biot model. Set density and shear, fiber and bulk viscosities by material ID and prescribe the initial velocity. The ParaView series includes solid velocity. Register `DynamicBiotProblem` directly with `IDAAdapter` for adaptive integration. The tutorial includes a two-material pulse, a ParaView state and five manufactured solutions.
+- Add a distributed four-field Biot solver for solid inertia, anisotropic Kelvin–Voigt damping and Darcy flow. Use `ThetaMethodAdapter` for Crank–Nicolson or backward Euler and `IDAAdapter` for adaptive steps. Select which initial fields stay fixed and record energy and fluid mass balances. The tutorial includes a two-material pulse, a movie, energy plots and five manufactured solutions.

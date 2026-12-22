@@ -6,7 +6,7 @@
 #include <immersx/algebra/local_preconditioner.h>
 #include <immersx/core/block_field.h>
 #include <immersx/core/contributor.h>
-#include <immersx/physics/static_biot.h>
+#include <immersx/physics/dynamic_biot.h>
 
 namespace ImmersX
 {
@@ -52,30 +52,31 @@ namespace ImmersX
     };
     const std::array<FieldId, 4> ids = {
       {field("displacement", 0, 0),
-       field("velocity", 0, 1),
-       builder.algebraic_field("total_pressure", owned[1], relevant[1]),
-       field("pore_pressure", 2, 3)}};
+       field("velocity", 1, 1),
+       builder.algebraic_field("total_pressure", owned[2], relevant[2]),
+       field("pore_pressure", 3, 3)}};
 
-    // A steady kinematic block or an exactly incompressible volume
-    // constraint can have a zero diagonal.
-    for (const auto id : ids)
-      builder.preconditioner(id, [](const Sparse &matrix, const auto &reinit) {
-        unsigned int singular = 0;
-        for (const auto index : matrix.locally_owned_range_indices())
-          if (matrix.el(index, index) == 0.)
-            singular = 1;
-        if (Utilities::MPI::max(singular, matrix.get_mpi_communicator()))
-          return identity_operator<Block>(reinit);
-        return make_local_preconditioner<Block,
-                                         Sparse,
-                                         ImmersXLA::MPI::PreconditionJacobi>(
-          matrix, reinit);
-      });
 
+    builder.group_preconditioner(
+      {{ids.begin(), ids.end()},
+       [&problem,
+        system,
+        previous = std::shared_ptr<typename Problem::MatrixType>(),
+        last     = -1.,
+        inverse =
+          typename BiotPreconditioner<dim>::Action()](double weight) mutable {
+         if (!inverse || previous != system->state || last != weight)
+           {
+             inverse = BiotPreconditioner<dim>::build(problem, *system, weight);
+             previous = system->state;
+             last     = weight;
+           }
+         return inverse;
+       }});
     // Each row lists the nonzero columns of dF/dy. Only the kinematic,
     // momentum and fluid equations also have a diagonal dF/dydot block.
     const std::array<std::vector<unsigned int>, 4> columns = {
-      {{0, 1}, {0, 1, 2, 3}, {0, 1, 2, 3}, {1, 3}}};
+      {{1}, {0, 1, 2, 3}, {0, 1, 2, 3}, {1, 3}}};
     const std::array<std::string, 4> names = {
       {"kinematics", "momentum", "volume", "fluid"}};
     for (unsigned int row = 0; row < ids.size(); ++row)
@@ -121,11 +122,12 @@ namespace ImmersX
                                                          problem.mapping(),
                                                          constraints);
     const auto make = [&](const unsigned int row,
-                          const unsigned int block,
                           const std::string &name,
                           const auto        &extractor) {
-      const auto offset =
-        block == 0 ? 0 : owned[0].size() + (block == 2 ? owned[1].size() : 0);
+      const auto              block  = row;
+      types::global_dof_index offset = 0;
+      for (unsigned int j = 0; j < row; ++j)
+        offset += owned[j].size();
       return make_block_field(*space,
                               ids[row],
                               name,
@@ -137,10 +139,10 @@ namespace ImmersX
                               std::shared_ptr<const AffineConstraints<double>>(
                                 system, &system->field_constraints[row]));
     };
-    return {make(0, 0, "displacement", FEValuesExtractors::Vector(0)),
-            make(1, 0, "velocity", FEValuesExtractors::Vector(0)),
-            make(2, 1, "total_pressure", FEValuesExtractors::Scalar(dim)),
-            make(3, 2, "pore_pressure", FEValuesExtractors::Scalar(dim + 1)),
+    return {make(0, "displacement", FEValuesExtractors::Vector(0)),
+            make(1, "velocity", FEValuesExtractors::Vector(dim)),
+            make(2, "total_pressure", FEValuesExtractors::Scalar(2 * dim)),
+            make(3, "pore_pressure", FEValuesExtractors::Scalar(2 * dim + 1)),
             space};
   }
 
@@ -153,15 +155,16 @@ namespace ImmersX
                                         Vector                        &state,
                                         Vector                        &rate)
   {
-    const auto &f                          = handle.fields();
-    adapter.field(state, f.displacement)   = problem.solution().block(0);
-    adapter.field(state, f.velocity)       = problem.solid_velocity();
-    adapter.field(state, f.total_pressure) = problem.solution().block(1);
-    adapter.field(state, f.pore_pressure)  = problem.solution().block(2);
-    adapter.field(rate, f.displacement)    = problem.solid_velocity();
-    adapter.field(rate, f.velocity)        = 0.;
-    adapter.field(rate, f.total_pressure)  = 0.;
-    adapter.field(rate, f.pore_pressure)   = 0.;
+    const auto &f = handle.fields();
+
+    const auto copy = [&](const auto &field, unsigned int i) {
+      adapter.field(state, field) = problem.solution().block(i);
+      adapter.field(rate, field)  = problem.initial_rate().block(i);
+    };
+    copy(f.displacement, 0);
+    copy(f.velocity, 1);
+    copy(f.total_pressure, 2);
+    copy(f.pore_pressure, 3);
   }
 } // namespace ImmersX
 #endif

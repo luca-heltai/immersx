@@ -3,6 +3,7 @@ set dimension = 2
 set space dimension = 2
 
 subsection Dynamic Biot
+  set Write balances = true
   set Dirichlet boundary ids = 0, 2, 3
   set Neumann boundary ids = 1
   set Pore pressure boundary ids = 0, 1, 2, 3
@@ -60,6 +61,6 @@ subsection Dynamic Biot
   end
   subsection Error
     set Compute errors = true
-    set Minimum L2 rates = 0.85, 0.85, 0.85
+    set Minimum L2 rates = 1.85, 1.85, 1.85
   end
 end

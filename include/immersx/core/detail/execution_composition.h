@@ -270,6 +270,8 @@ namespace ImmersX::detail
       auto       fields = contribute(builder, problem, arguments...);
       for (std::size_t i = first_new_field; i < layout_.n_fields(); ++i)
         field_layout_.add_field(FieldId(i));
+      for (auto &group : builder.groups)
+        groups.push_back(std::move(group));
       return fields;
     }
 
@@ -2318,6 +2320,79 @@ namespace ImmersX::detail
       return result;
     }
 
+    bool
+    has_group_preconditioner() const
+    {
+      return !groups.empty();
+    }
+
+    /** Apply each contributor inverse on its own fields. Remaining fields
+     * use their registered local inverse or the identity.
+     */
+    Operator
+    group_preconditioner(const Snapshot &snapshot, const double weight) const
+    {
+      using Action = typename Builder::GroupAction;
+      std::vector<std::pair<std::vector<unsigned int>, Action>> actions;
+      std::vector<bool> used(n_fields(), false);
+      for (const auto &group : groups)
+        {
+          std::vector<unsigned int> indices;
+          for (const auto id : group.fields)
+            {
+              const auto i = field_layout_.block(id);
+              AssertThrow(!used[i],
+                          dealii::ExcMessage(
+                            "Overlapping field preconditioners."));
+              indices.push_back(i);
+              used[i] = true;
+            }
+          actions.emplace_back(std::move(indices), group.build(weight));
+        }
+      std::map<unsigned int, LocalOperator> local;
+      for (unsigned int i = 0; i < used.size(); ++i)
+        if (!used[i] && has_local_preconditioner(field_layout_.field(i)))
+          if (auto op = local_preconditioner(field_layout_.field(i),
+                                             snapshot.state_storage,
+                                             snapshot.context,
+                                             weight,
+                                             false,
+                                             &snapshot.linearization))
+            local.emplace(i, *op);
+
+      Operator op;
+      op.reinit_domain_vector = op.reinit_range_vector =
+        [prototype = std::make_shared<GlobalVectorType>(
+           snapshot.state_storage)](GlobalVectorType &dst, bool omit) {
+          dst.reinit(*prototype, omit);
+        };
+      op.vmult = [actions = std::move(actions),
+                  local   = std::move(local)](GlobalVectorType       &dst,
+                                            const GlobalVectorType &src) {
+        dst = src;
+        for (const auto &[index, inverse] : local)
+          inverse.vmult(dst.block(index), src.block(index));
+        for (const auto &[indices, apply] : actions)
+          {
+            std::vector<FieldVectorType *>       out;
+            std::vector<const FieldVectorType *> in;
+            for (const auto i : indices)
+              {
+                out.push_back(&dst.block(i));
+                in.push_back(&src.block(i));
+              }
+            apply(out, in);
+          }
+      };
+      op.vmult_add = [apply = op.vmult](GlobalVectorType       &dst,
+                                        const GlobalVectorType &src) {
+        auto tmp = src;
+        apply(tmp, src);
+        dst += tmp;
+      };
+      return op;
+    }
+
     /** Pack execution blocks into the concatenated field ordering. */
     FieldVectorType
     pack(const GlobalVectorType &global) const
@@ -3436,6 +3511,7 @@ namespace ImmersX::detail
     mutable StateLayout                                         layout_;
     mutable Model                                               model_;
     mutable BlockFieldLayout<FieldVectorType, GlobalVectorType> field_layout_;
+    std::vector<typename Builder::Group>                        groups;
     mutable bool finalized_ = false;
     struct CachedSecondOrderPreconditioner
     {

@@ -2,15 +2,27 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include <deal.II/base/config.h>
-#ifdef DEAL_II_WITH_SUNDIALS
-#  include <deal.II/numerics/vector_tools.h>
 
-#  include <gtest/gtest.h>
-#  include <immersx/core/sundials_ida_adapter.h>
-#  include <immersx/io/utils.h>
-#  include <immersx/physics/dynamic_biot_semidiscrete.h>
+#include <gtest/gtest.h>
+#include <immersx/io/utils.h>
+#include <immersx/physics/dynamic_biot.h>
+
+#include <fstream>
+#include <sstream>
+
+#include "test_paths.h"
 
 using namespace ImmersX;
+
+
+#ifdef DEAL_II_WITH_SUNDIALS
+#  include <deal.II/base/function_parser.h>
+
+#  include <deal.II/numerics/vector_tools.h>
+
+#  include <immersx/core/sundials_ida_adapter.h>
+#  include <immersx/core/theta_method_adapter.h>
+#  include <immersx/physics/dynamic_biot_semidiscrete.h>
 
 TEST(DynamicBiotAdapter, BOTH_MovingBoundaryAndJacobians)
 {
@@ -46,9 +58,6 @@ TEST(DynamicBiotAdapter, BOTH_MovingBoundaryAndJacobians)
         subsection Dirichlet boundary conditions
           set Function expression = t^3*(0.005*x+y); 0; 0; t^3*(1+x+y)
         end
-        subsection Velocity boundary
-          set Function expression = 3*t^2*(0.005*x+y); 0
-        end
         subsection Right hand side
           set Function expression = 12*t*(0.005*x+y)+t^3; t^3
         end
@@ -69,9 +78,12 @@ TEST(DynamicBiotAdapter, BOTH_MovingBoundaryAndJacobians)
   )");
   interval.final_time           = 0.1;
   interval.output_time_interval = 0.05;
-  controls.maximum_order        = 3;
-  controls.absolute_tolerance   = 1.e-10;
-  controls.relative_tolerance   = 1.e-8;
+  // Differentiating the prescribed trace amplifies changes of BDF step size.
+  // Limit growth through startup while retaining adaptive order and step size.
+  controls.maximum_step_size  = 8.e-4;
+  controls.maximum_order      = 3;
+  controls.absolute_tolerance = 1.e-7;
+  controls.relative_tolerance = 1.e-8;
   DynamicBiotProblem<2> problem(parameters);
   problem.initialize();
   using Vector  = ImmersXLA::MPI::BlockVector;
@@ -82,6 +94,9 @@ TEST(DynamicBiotAdapter, BOTH_MovingBoundaryAndJacobians)
   auto       rate   = adapter.make_state();
   initialize_dynamic_biot_adapter_state(adapter, handle, problem, y, rate);
 
+  ASSERT_EQ(problem.dof_handler().get_fe().n_components(), 6u);
+  ASSERT_EQ(y.n_blocks(), 4u);
+  auto initial   = problem.solution();
   auto direction = adapter.make_state();
   for (unsigned int b = 0; b < direction.n_blocks(); ++b)
     for (const auto i : direction.block(b).locally_owned_elements())
@@ -98,9 +113,14 @@ TEST(DynamicBiotAdapter, BOTH_MovingBoundaryAndJacobians)
   for (const auto &line : fields.displacement.constraints().get_lines())
     {
       max_trace = std::max(max_trace, std::abs(line.inhomogeneity));
-      EXPECT_NEAR(fields.velocity.constraints().get_inhomogeneity(line.index),
-                  3. * line.inhomogeneity / time,
-                  1.e-12);
+      EXPECT_FALSE(fields.velocity.constraints().is_constrained(line.index));
+      if (baseline.block(0).locally_owned_elements().is_element(line.index))
+        {
+          EXPECT_NEAR(baseline.block(0)[line.index], 0., 1.e-12);
+          EXPECT_NEAR(baseline.block(1)[line.index],
+                      -line.inhomogeneity,
+                      1.e-12);
+        }
     }
   EXPECT_GT(Utilities::MPI::max(max_trace, MPI_COMM_WORLD), 0.);
 
@@ -120,21 +140,187 @@ TEST(DynamicBiotAdapter, BOTH_MovingBoundaryAndJacobians)
       EXPECT_LT(difference.l2_norm(), 1.e-8);
     }
   adapter.solve(y, rate);
-  auto exact = problem.solution();
-  parameters.exact.set_time(interval.final_time);
+  auto              exact = problem.solution();
+  FunctionParser<2> solution(6);
+  solution.initialize(
+    "x,y,t",
+    "t^3*(0.005*x+y);0;3*t^2*(0.005*x+y);0;t^3*(0.8*(1+x+y)-1)-0.3*t^2;t^3*(1+x+y)",
+    {},
+    true);
+  solution.set_time(interval.final_time);
   VectorTools::interpolate(problem.mapping(),
                            problem.dof_handler(),
-                           parameters.exact,
+                           solution,
                            exact);
-  exact.block(0) -= adapter.field(y, fields.displacement);
-  exact.block(1) -= adapter.field(y, fields.total_pressure);
-  exact.block(2) -= adapter.field(y, fields.pore_pressure);
+  exact -= y;
   EXPECT_LT(exact.l2_norm(), 2.e-6);
-  auto velocity = adapter.field(y, fields.velocity);
-  velocity.add(-3. / interval.final_time,
-               adapter.field(y, fields.displacement));
-  EXPECT_LT(velocity.l2_norm(), 2.e-6);
   EXPECT_EQ(problem.time(), 0.);
-  EXPECT_EQ(problem.solution().l2_norm(), 0.);
+  initial -= problem.solution();
+  EXPECT_EQ(initial.l2_norm(), 0.);
+
+  // The endpoint trace fixes u. Only the kinematic equation determines v.
+  FixedStepParameters step("/Fixed step/", false);
+  step.time_step_strategy = "trapezoidal";
+  step.number_of_steps    = 2;
+  ThetaMethodAdapter<ImmersXLA::MPI::Vector, Vector> theta(interval,
+                                                           step,
+                                                           MPI_COMM_WORLD);
+  auto first  = theta.add(problem, "first");
+  auto second = theta.add(problem, "second");
+  auto state = theta.make_state(), derivative = theta.make_state();
+  initialize_dynamic_biot_adapter_state(
+    theta, first, problem, state, derivative);
+  initialize_dynamic_biot_adapter_state(
+    theta, second, problem, state, derivative);
+  theta.solve(state, derivative);
+  ASSERT_EQ(state.n_blocks(), 8u);
+  for (unsigned int i = 0; i < 4; ++i)
+    {
+      auto error = state.block(i);
+      error -= state.block(i + 4);
+      EXPECT_LT(error.l2_norm(), 1.e-8);
+    }
+  auto kin = theta.field(derivative, second.fields().displacement);
+  kin -= theta.field(state, second.fields().velocity);
+  EXPECT_LT(kin.l2_norm(), 1.e-8);
+  EXPECT_GT(theta.field(state, second.fields().velocity).l2_norm(), 1.e-3);
 }
 #endif
+
+TEST(DynamicBiotAdapter, BOTH_ConsistentInitialFields)
+{
+  ParameterAcceptor::clear();
+  DynamicBiotParameters<2> parameters;
+  initialize_parameters_from_string(R"(
+    subsection Dynamic Biot
+      set Fixed initial fields = displacement, velocity, pore_pressure
+      subsection Material properties
+        subsection default
+          set Storage coefficient = 1
+          set Bulk compliance = 0.1
+        end
+      end
+      subsection Functions
+        subsection Initial solution
+          set Function expression = 0;0;2;0
+        end
+        subsection Fluid source
+          set Function expression = 1
+        end
+      end
+    end
+  )");
+  DynamicBiotProblem<2> projected(parameters);
+  projected.initialize();
+  EXPECT_LT(projected.solution().l2_norm(), 1.e-8);
+  EXPECT_GT(projected.initial_rate().block(3).l2_norm(), 1.e-3);
+  parameters.fixed_initial_fields.emplace_back("total_pressure");
+  DynamicBiotProblem<2> incompatible(parameters);
+  EXPECT_THROW(incompatible.initialize(), dealii::ExceptionBase);
+}
+
+TEST(DynamicBiotAdapter, BOTH_EnergyAndMass)
+{
+  // Affine patch on the unit square. Both displacement and pressure traces
+  // move, so dropping boundary reactions changes the energy balance.
+  for (const std::string strategy : {"trapezoidal", "backward_euler"})
+    {
+      ParameterAcceptor::clear();
+      DynamicBiotParameters<2> parameters;
+      initialize_parameters_from_string(R"(
+      subsection Dynamic Biot
+        set Write balances = true
+        set Write VTU = false
+        subsection Domain
+          set Initial refinement = 1
+        end
+        subsection Material properties
+          subsection default
+            set Density = 2
+            set Shear modulus = 2
+            set Shear viscosity = 0.3
+            set Bulk viscosity = 3
+            set Bulk compliance = 0.01
+            set Biot coefficient = 0.8
+            set Storage coefficient = 0.3
+          end
+        end
+        subsection Functions
+          subsection Initial solution
+            set Function expression = 0;0;0.8*(1+y)-3;1+y
+          end
+          subsection Initial velocity
+            set Function expression = x;0
+          end
+          subsection Dirichlet boundary conditions
+            set Function expression = t*x;0;0;(1+t)*(1+y)
+          end
+          subsection Right hand side
+            set Function expression = 0;0.8*(1+t)
+          end
+          subsection Fluid source
+            set Function expression = 0.3*(1+y)+0.8
+          end
+        end
+        subsection Time
+          set Final time = 0.2
+          set Number of steps = 2
+        end
+      end
+    )");
+      parameters.fixed_step->time_step_strategy = strategy;
+#ifdef DEBUG
+      const std::string prefix = "dynamic-biot-debug-";
+#else
+      const std::string prefix = "dynamic-biot-";
+#endif
+      parameters.output_directory = TestPaths::output_directory(
+        prefix + strategy + "-" +
+        std::to_string(Utilities::MPI::n_mpi_processes(MPI_COMM_WORLD)));
+      DynamicBiotProblem<2> problem(parameters);
+      problem.run();
+      if (Utilities::MPI::this_mpi_process(MPI_COMM_WORLD) == 0)
+        {
+          std::ifstream table(
+            std::filesystem::path(parameters.output_directory) /
+            "dynamic_biot_balances.csv");
+          std::string line;
+          EXPECT_TRUE(bool(std::getline(table, line)));
+          unsigned int n = 0;
+          while (std::getline(table, line))
+            {
+              std::replace(line.begin(), line.end(), ',', ' ');
+              std::array<double, 17> row{};
+              std::istringstream     input(line);
+              for (auto &value : row)
+                EXPECT_TRUE(bool(input >> value));
+              const double time = .1 * n;
+              EXPECT_NEAR(row[0], time, 1.e-14);
+              EXPECT_NEAR(row[1], 1. / 3., 1.e-8);
+              EXPECT_NEAR(row[2], time * time, 1.e-8);
+              EXPECT_NEAR(row[3], 50. * time * time, 1.e-8);
+              EXPECT_NEAR(row[4], .35 * (1. + time) * (1. + time), 1.e-8);
+              EXPECT_NEAR(row[14], .45 + 1.25 * time, 1.e-8);
+              EXPECT_NEAR(row[12], 0., 1.e-8);
+              EXPECT_NEAR(row[13], 0., 1.e-8);
+              EXPECT_NEAR(row[16], 0., 1.e-8);
+              if (n)
+                {
+                  const double t_eval =
+                    strategy == "trapezoidal" ? time - .05 : time;
+                  EXPECT_NEAR(row[6], .03, 1.e-8);
+                  EXPECT_NEAR(row[7], .3, 1.e-8);
+                  EXPECT_NEAR(row[8],
+                              .1 * (1. + t_eval) * (1. + t_eval),
+                              1.e-8);
+                  EXPECT_NEAR(row[11],
+                              strategy == "trapezoidal" ? 0. : .5135,
+                              1.e-8);
+                  EXPECT_NEAR(row[15], .125, 1.e-8);
+                }
+              ++n;
+            }
+          EXPECT_EQ(n, 3u);
+        }
+    }
+}

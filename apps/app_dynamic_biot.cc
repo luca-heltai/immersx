@@ -4,7 +4,7 @@
 #include <deal.II/base/mpi.h>
 
 #include <immersx/io/utils.h>
-#include <immersx/physics/static_biot.h>
+#include <immersx/physics/dynamic_biot.h>
 
 #include <iostream>
 

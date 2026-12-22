@@ -3050,6 +3050,13 @@ namespace ImmersX
                 make_mumps_blr_preconditioner(*current_jacobian_, blocks);
               current_solver_is_flexible_ = true;
             }
+          else if (block_preconditioner_ == BlockPreconditioner::automatic &&
+                   composition_.has_group_preconditioner())
+            {
+              current_preconditioner_ = keep_snapshot(
+                composition_.group_preconditioner(*snapshot, alpha));
+              current_solver_is_flexible_ = true;
+            }
           else if (block_preconditioner_ == BlockPreconditioner::block_diagonal)
             {
               current_preconditioner_ =

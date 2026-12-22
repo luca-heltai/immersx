@@ -14,9 +14,11 @@
 
 #include <immersx/algebra/linear_algebra.h>
 #include <immersx/core/domain.h>
+#include <immersx/core/time_parameters.h>
 #include <immersx/physics/modulated_parsed_function.h>
 
 #include <array>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -108,8 +110,11 @@ namespace ImmersX
     std::map<std::string, std::unique_ptr<BiotMaterial<dim>>> materials;
     mutable ParsedFunction body_force, source, dirichlet, traction,
       outward_flux, robin_coefficient, robin_rhs, initial, exact;
-    std::unique_ptr<ParsedFunction> initial_velocity, velocity_boundary;
-    FunctionsById                   velocity_boundary_by_id;
+    std::unique_ptr<ParsedFunction>      initial_velocity;
+    std::unique_ptr<FixedStepParameters> fixed_step;
+    std::vector<std::string>             fixed_initial_fields{"pore_pressure"};
+    bool                                 write_balances = false;
+
     FunctionsById body_force_by_id, source_by_id, dirichlet_by_id,
       traction_by_id, flux_by_id, robin_coefficient_by_id, robin_rhs_by_id;
     unsigned int inner_max_iterations     = 80;
@@ -124,27 +129,15 @@ namespace ImmersX
    * Darcy flux follows from the pore pressure gradient.
    */
   template <int dim, bool dynamic>
-  class BiotProblem
+  class BiotDiscretization
   {
   public:
     using VectorType = ImmersXLA::MPI::BlockVector;
     using MatrixType = ImmersXLA::MPI::BlockSparseMatrix;
 
-    explicit BiotProblem(const BiotParameters<dim, dynamic> &parameters,
-                         MPI_Comm communicator = MPI_COMM_WORLD);
+    explicit BiotDiscretization(const BiotParameters<dim, dynamic> &parameters,
+                                MPI_Comm communicator = MPI_COMM_WORLD);
 
-    void
-    run();
-
-    /** Set up the mesh and initial state before registering with an adapter. */
-    void
-    initialize();
-
-    const auto &
-    solid_velocity() const
-    {
-      return velocity.block(0);
-    }
     const auto &
     block_ownership() const
     {
@@ -161,21 +154,6 @@ namespace ImmersX
       return constraints;
     }
 
-    /** Native rows are kinematics, momentum, volume constraint and fluid mass.
-     * Each new Jacobian owns its entries for the lifetime of retained solves.
-     */
-    struct Linearization
-    {
-      std::shared_ptr<MatrixType>              state, rate;
-      std::array<AffineConstraints<double>, 4> field_constraints;
-      VectorType                               load;
-      double                                   time = 0.;
-    };
-
-    void
-    update_linearization(double time, Linearization &system) const;
-
-
     const DoFHandler<dim> &
     dof_handler() const;
     const Mapping<dim> &
@@ -185,9 +163,16 @@ namespace ImmersX
     double
     time() const;
 
-  private:
+  protected:
     void
-    setup(bool standalone);
+    setup();
+    using OutputStep = std::function<void(unsigned int)>;
+    void
+    run_cycles(const std::function<void()> &initialize,
+               const std::function<unsigned int(unsigned int,
+                                                double,
+                                                const OutputStep &,
+                                                const std::string &)> &advance);
     void
     initialize_state();
     void
@@ -205,10 +190,6 @@ namespace ImmersX
       FullMatrix<double> *local_preconditioner) const;
     void
     update_constraints();
-    void
-    assemble_step(double step);
-    unsigned int
-    solve_step();
     std::array<double, 5>
     compute_errors() const;
     void
@@ -222,18 +203,15 @@ namespace ImmersX
     std::unique_ptr<Quadrature<dim>>     quadrature;
     std::unique_ptr<Quadrature<dim - 1>> face_quadrature;
     const FEValuesExtractors::Vector     displacement{0};
-    const FEValuesExtractors::Scalar     total_pressure{dim};
-    const FEValuesExtractors::Scalar     pore_pressure{dim + 1};
-    IndexSet                             owned, relevant;
-    std::vector<IndexSet>                owned_blocks, relevant_blocks;
+    const FEValuesExtractors::Scalar total_pressure{dynamic ? 2 * dim : dim};
+    const FEValuesExtractors::Scalar pore_pressure{(dynamic ? 2 * dim : dim) +
+                                                   1};
+    IndexSet                         owned, relevant;
+    std::vector<IndexSet>            owned_blocks, relevant_blocks;
     std::vector<types::global_dof_index> block_sizes;
     AffineConstraints<double>            constraints;
-    MatrixType                           matrix, preconditioner_matrix;
-    std::unique_ptr<ImmersXLA::MPI::PreconditionAMG> elastic_amg, pressure_amg;
-    std::unique_ptr<ImmersXLA::MPI::PreconditionJacobi> total_mass;
-    double                                              matrix_step = 0.;
-    VectorType         state, ghosted_state, rhs;
-    VectorType         velocity, ghosted_velocity;
+    VectorType                           state, ghosted_state;
+
     double             current_time = 0.;
     ConditionalOStream pcout;
     TimerOutput        timer;
@@ -242,11 +220,63 @@ namespace ImmersX
   template <int dim>
   using StaticBiotParameters = BiotParameters<dim, false>;
   template <int dim>
-  using StaticBiotProblem = BiotProblem<dim, false>;
-  template <int dim>
   using DynamicBiotParameters = BiotParameters<dim, true>;
-  template <int dim>
-  using DynamicBiotProblem = BiotProblem<dim, true>;
-} // namespace ImmersX
 
+  template <int dim>
+  class StaticBiotProblem : public BiotDiscretization<dim, false>
+  {
+    using Base = BiotDiscretization<dim, false>;
+    using Base::assemble_boundary;
+    using Base::block_sizes;
+    using Base::check_boundaries;
+    using Base::communicator;
+    using Base::constraints;
+    using Base::current_time;
+    using Base::displacement;
+    using Base::dofs;
+    using Base::domain;
+    using Base::face_quadrature;
+    using Base::fe;
+    using Base::ghosted_state;
+    using Base::initialize_state;
+    using Base::make_constraints;
+    using Base::owned;
+    using Base::owned_blocks;
+    using Base::parameters;
+    using Base::pcout;
+    using Base::pore_pressure;
+    using Base::quadrature;
+    using Base::relevant;
+    using Base::relevant_blocks;
+    using Base::run_cycles;
+    using Base::setup;
+    using Base::state;
+    using Base::timer;
+    using Base::total_pressure;
+    using Base::update_constraints;
+
+  public:
+    using Base::Base;
+    using Base::mapping;
+    using typename Base::MatrixType;
+    using typename Base::VectorType;
+
+
+    void
+    run();
+
+  private:
+    void
+    setup_matrices();
+    void
+    assemble_step(double step);
+    unsigned int
+               solve_step();
+    VectorType rhs;
+    MatrixType matrix, preconditioner_matrix;
+    std::unique_ptr<ImmersXLA::MPI::PreconditionAMG> elastic_amg, pressure_amg;
+    std::unique_ptr<ImmersXLA::MPI::PreconditionJacobi> total_mass;
+    double                                              matrix_step = 0.;
+  };
+} // namespace ImmersX
 #endif
