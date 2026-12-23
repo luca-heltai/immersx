@@ -45,8 +45,16 @@ namespace ImmersX
   public:
     using Base::Base;
     using Base::mapping;
+    using Base::output_results;
+
     using typename Base::MatrixType;
     using typename Base::VectorType;
+
+    /** Update the native state after an integrator accepts a coupled step. */
+    void
+    accept_state(const VectorType &solution,
+                 const VectorType &rate,
+                 double            time);
 
 
     void

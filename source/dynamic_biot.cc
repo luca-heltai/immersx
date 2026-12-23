@@ -52,6 +52,18 @@ namespace ImmersX
 
   template <int dim>
   void
+  DynamicBiotProblem<dim>::accept_state(const VectorType &solution,
+                                        const VectorType &rate,
+                                        const double      time)
+  {
+    state         = solution;
+    rates         = rate;
+    current_time  = time;
+    ghosted_state = state;
+  }
+
+  template <int dim>
+  void
   DynamicBiotProblem<dim>::update_linearization(double         time,
                                                 Linearization &system,
                                                 bool           enforce) const
@@ -877,10 +889,7 @@ namespace ImmersX
                                        parameters.krylov_basis_size));
             if (parameters.write_balances)
               write_balance(balances, raw, time, adapter.theta(), y, rate);
-            state         = y;
-            rates         = rate;
-            current_time  = time;
-            ghosted_state = state;
+            accept_state(y, rate, time);
             write_step(n);
           }
         return iterations;
