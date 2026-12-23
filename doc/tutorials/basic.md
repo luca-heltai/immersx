@@ -10,6 +10,7 @@ poisson
 elasticity
 elastodynamics
 static-biot
+dynamic-biot
 liver-material-parameters
 navier-stokes
 ```

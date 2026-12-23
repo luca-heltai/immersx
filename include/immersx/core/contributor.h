@@ -232,6 +232,27 @@ namespace ImmersX
         field, typename Model::PreconditionerFactory(std::move(factory)));
     }
 
+    /** An approximate inverse can couple several fields of one contributor.
+     * The ordering in each view is the registration order, independent of
+     * other contributors and of the adapter's block numbering.
+     */
+    using GroupAction =
+      std::function<void(const std::vector<VectorType *> &,
+                         const std::vector<const VectorType *> &)>;
+    struct Group
+    {
+      std::vector<FieldId>               fields;
+      std::function<GroupAction(double)> build;
+    };
+
+    void
+    group_preconditioner(Group group)
+    {
+      groups.push_back(std::move(group));
+    }
+
+    std::vector<Group> groups;
+
     /** Describe a mass-based second-order displacement/velocity relation. */
     template <typename RevisionFactory, typename MeshDataFactory>
     void
