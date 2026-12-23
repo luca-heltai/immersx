@@ -29,6 +29,7 @@ namespace
                                                        nullptr,
                                                        nullptr,
                                                        &ida_parameters);
+    parameters.fixed_step_parameters.offer_theta_method();
     initialize_parameters(parameter_file);
 
     ElastodynamicsSolver<dim, spacedim> problem(parameters);

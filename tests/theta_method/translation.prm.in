@@ -1,0 +1,44 @@
+# Free translation under a unit body force. u_x = t^2/2 and v_x = t.
+set dimension = 2
+set space dimension = 2
+subsection Elastodynamics
+  set FE degree = 1
+  set Number of refinement cycles = 1
+  set Dirichlet boundary ids =
+  set Neumann boundary ids = 0
+  set Output name = translation
+  subsection Domain
+    set Initial refinement = 1
+    set Grid generator = hyper_cube
+    set Grid generator arguments = 0:1:false
+  end
+  subsection Material properties
+    subsection default
+      set Density = 1
+      set Lame lambda = 1
+      set Lame mu = 1
+      set Rayleigh alpha = 0
+      set Rayleigh beta = 0
+      set Viscosity eta = 0
+    end
+  end
+  subsection Functions
+    subsection Body force
+      set Function expression = 1;0
+    end
+    subsection Exact solution
+      set Function expression = t*t/2;0
+    end
+  end
+  subsection Time interval
+    set Initial time = 0
+    set Final time = 0.025
+    set Output time interval = 0.01
+  end
+  subsection Fixed step
+    set Use theta method = true
+    set Policy = fixed
+    set Time step = 0.01
+    set Strategy = trapezoidal
+  end
+end

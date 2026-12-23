@@ -34,8 +34,10 @@
 
 #include <deal.II/numerics/vector_tools.h>
 
+#include <immersx/core/theta_method_adapter.h>
 #include <immersx/io/utils.h>
 #include <immersx/physics/elastodynamics.h>
+#include <immersx/physics/elastodynamics_semidiscrete.h>
 
 #include <algorithm>
 #include <cctype>
@@ -1760,6 +1762,30 @@ namespace ImmersX
     assemble_operators();
     set_initial_conditions();
 
+    if (par.fixed_step_parameters.use_theta_method)
+      {
+        using Global = ImmersXLA::MPI::BlockVector;
+        ThetaMethodAdapter<VectorType, Global> adapter(
+          par.time_parameters, par.fixed_step_parameters, mpi_communicator);
+        const auto fields = adapter.add(*this, "elastodynamics");
+        auto       state = adapter.make_state(), rate = adapter.make_state();
+        initialize_elastodynamics_adapter_state(
+          adapter, fields, *this, state, rate);
+        adapter.set_output_step(
+          [&](double t, const Global &y, const Global &, unsigned int n) {
+            accept_state(adapter.field(y, fields.fields().displacement),
+                         adapter.field(y, fields.fields().velocity),
+                         t,
+                         n);
+            if (par.time_parameters.output_time_interval > 0.)
+              output_results();
+          });
+        const auto steps = adapter.solve(state, rate, refinement_cycle_storage);
+        pcout << "ThetaMethodAdapter accepted " << steps << " steps ("
+              << par.fixed_step_parameters.time_step_strategy << ")."
+              << std::endl;
+        return;
+      }
     if (par.time_parameters.output_time_interval > 0)
       output_results();
 

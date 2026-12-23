@@ -15,6 +15,7 @@
 #include <deal.II/base/conditional_ostream.h>
 #include <deal.II/base/exceptions.h>
 #include <deal.II/base/mpi.h>
+#include <deal.II/base/scope_exit.h>
 #include <deal.II/base/timer.h>
 
 #include <deal.II/lac/dynamic_sparsity_pattern.h>
@@ -26,6 +27,7 @@
 
 #include <immersx/core/detail/execution_composition.h>
 #include <immersx/core/problem_handle.h>
+#include <immersx/core/theta_method_adapter.h>
 #include <immersx/core/time_parameters.h>
 
 #include <algorithm>
@@ -1045,6 +1047,60 @@ namespace ImmersX
                                   time,
                                   &snapshot->linearization);
       make_steady_function_scaling(blocks, characteristics, scaling);
+    }
+
+    /** Reuse the registered equations, Jacobian solver and output callback.
+     * ThetaMethodAdapter owns the steps. IDA never advances or interpolates.
+     */
+    unsigned int
+    solve_with_theta(GlobalVectorType          &state,
+                     GlobalVectorType          &rate,
+                     const FixedStepParameters &steps,
+                     unsigned int               cycle    = 0,
+                     const GlobalVectorType    *positive = nullptr)
+    {
+      auto      &backend      = solver();
+      const auto solve_linear = [&](double                  time,
+                                    const GlobalVectorType &y,
+                                    const GlobalVectorType &ydot,
+                                    double                  weight,
+                                    const GlobalVectorType &rhs,
+                                    GlobalVectorType       &dst) {
+        backend.setup_jacobian(time, y, ydot, weight);
+        const double target =
+          std::max(steps.linear_absolute_tolerance,
+                   steps.linear_relative_tolerance * rhs.l2_norm());
+        const auto previous_source = linear_solve_tolerance_source_;
+        const dealii::ScopeExit restore_source([this, previous_source]() {
+          linear_solve_tolerance_source_ = previous_source;
+        });
+        linear_solve_tolerance_source_ = LinearSolveToleranceSource::theta;
+        backend.solve_with_jacobian(rhs, dst, target);
+        return 0u;
+      };
+      using Theta = ThetaMethodAdapter<FieldVectorType, GlobalVectorType>;
+      typename Theta::Admissible admissible;
+      if (positive)
+        admissible = [this, positive](const GlobalVectorType &trial) {
+          unsigned int invalid = 0;
+          for (const auto i : positive->locally_owned_elements())
+            if ((*positive)[i] > 0. && !(trial[i] > 0.))
+              invalid = 1;
+          return dealii::Utilities::MPI::max(invalid,
+                                             composition_.communicator()) == 0;
+        };
+      const auto count = Theta::integrate(time_parameters_,
+                                          steps,
+                                          cycle,
+                                          state,
+                                          rate,
+                                          backend.residual,
+                                          solve_linear,
+                                          output_,
+                                          admissible);
+      pcout << "ThetaMethodAdapter accepted " << count << " steps ("
+            << steps.time_step_strategy << ")." << std::endl;
+      return count;
     }
 
     unsigned int
@@ -2334,28 +2390,31 @@ namespace ImmersX
           }
         else
           {
-            dst = 0.;
-            // Small physical loads still need a correction. An absolute floor
-            // can accept the initial zero iterate and stall the DAE solve.
-            const auto  &controls = ida_parameters_.linear_solver_controls;
-            const double relative_target =
-              controls.krylov_relative_tolerance * rhs.l2_norm();
-            // KINSOL calls this callback during steady initialization too,
-            // but its nonlinear forcing tolerance is not IDA's weighted
-            // linear-solve target. Use the configured relative Krylov target
-            // for the steady Jacobian and reserve IDA weights for DAE steps.
-            const bool kinsol_forcing = linear_solve_tolerance_source_ ==
+            dst                        = 0.;
+            const auto &controls       = ida_parameters_.linear_solver_controls;
+            const bool  kinsol_forcing = linear_solve_tolerance_source_ ==
                                         LinearSolveToleranceSource::kinsol;
-            const double solve_target =
-              current_jacobian_is_steady_ && !kinsol_forcing ?
-                relative_target :
-                std::min(tolerance, relative_target);
+            // Theta already supplied the absolute or relative threshold.
+            // Applying IDA's relative cap here would undo its absolute floor.
+            double solve_target = tolerance;
+            if (linear_solve_tolerance_source_ !=
+                LinearSolveToleranceSource::theta)
+              {
+                const double relative_target =
+                  controls.krylov_relative_tolerance * rhs.l2_norm();
+                solve_target = current_jacobian_is_steady_ && !kinsol_forcing ?
+                                 relative_target :
+                                 std::min(tolerance, relative_target);
+              }
             dealii::SolverControl control(controls.krylov_maximum_iterations,
                                           solve_target);
             const auto target = [this, &control, tolerance, kinsol_forcing]() {
               std::ostringstream text;
               text << ", target " << control.tolerance();
-              if (kinsol_forcing)
+              if (linear_solve_tolerance_source_ ==
+                  LinearSolveToleranceSource::theta)
+                text << " (theta)";
+              else if (kinsol_forcing)
                 text << " (KINSOL forcing tolerance " << tolerance << ')';
               else if (current_jacobian_is_steady_)
                 text << " (steady relative Krylov target)";
@@ -3287,7 +3346,8 @@ namespace ImmersX
     enum class LinearSolveToleranceSource
     {
       ida,
-      kinsol
+      kinsol,
+      theta
     };
     LinearSolveToleranceSource linear_solve_tolerance_source_ =
       LinearSolveToleranceSource::ida;
