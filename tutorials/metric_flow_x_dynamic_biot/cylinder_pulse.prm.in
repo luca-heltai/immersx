@@ -1,0 +1,27 @@
+# A single 20 ms pulse followed by relaxation against the RCR outlet.
+include @IMMERSX_BINARY_DIR@/tutorials/metric_flow_x_dynamic_biot/cut_permeable_cylinder.prm
+
+subsection Functions
+  set Inflow function = if(t<0.02,5e-6*(1-cos(314.1592653589793*t)),0)
+end
+
+subsection Dynamic Biot
+  set Output directory = @TEST_OUTPUT_DIR@/metric-flow-x-dynamic-biot/pulse/tissue
+  subsection Domain
+    set Grid generator arguments = 6, 5, 5: -0.120685, -0.05, -0.05: 0.120685, 0.05, 0.05: false
+  end
+end
+
+subsection MetricFlowSystem<1, 3>
+  set Number of global refinement = 2
+  set Output directory = @TEST_OUTPUT_DIR@/metric-flow-x-dynamic-biot/pulse/flow
+  set Output mass conservation CSV file = mass.csv
+  set Output terminal CSV file = terminals.csv
+  subsection IDA parameters
+    set Final time = 0.06
+    set Time interval between each output = 0.0005
+  end
+  subsection Fixed step
+    set Number of time steps = 120
+  end
+end

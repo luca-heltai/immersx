@@ -1,16 +1,149 @@
 # MetricFlowX and dynamic Biot
 
-A pulse at the inlet deforms an immersed cylindrical vessel. Its radial motion
-loads a saturated tissue with inertia, Kelvin–Voigt damping and anisotropic
-Darcy flow. The tissue supports four fields $u,v,p_T,p$, as in the
-[dynamic Biot tutorial](dynamic-biot.md).
+A short inflow pulse expands a cylindrical vessel inside a saturated block.
+As the vessel recoils, fluid can cross the wall back into the blood even
+while blood still moves towards the outlet. Axial pressure gradients drive
+blood along the vessel. The pressure jump across the wall drives filtration.
 
-## Run the cylinder
+## Follow a pulse through a permeable cylinder
 
-Build with a compatible MetricFlowX package and SUNDIALS.
+~~~{raw} html
+<video controls playsinline preload="metadata" width="1600" style="max-width: 100%; height: auto;"
+       poster="../_static/metric-flow-x-dynamic-biot/cylinder.png"
+       aria-label="Longitudinal section of a permeable vessel showing radial tissue displacement, pore pressure, midpoint blood velocity and the signed wall exchange rate">
+  <source src="../_static/metric-flow-x-dynamic-biot/cylinder.mp4" type="video/mp4">
+</video>
+~~~
+
+[Download the movie](../_static/metric-flow-x-dynamic-biot/cylinder.mp4)
+or open the {download}`ParaView state <../../tutorials/metric_flow_x_dynamic_biot/cylinder.pvsm>`
+with the output described below.
+
+The inlet is on the left. A three-element Windkessel (RCR) models the
+downstream resistance and compliance on the right. MetricFlowX solves for
+the area $A$ and mean axial velocity $U$ along the vessel. The prescribed
+inlet flow rate $AU$ rises smoothly from zero to $10$ mL/s at $10$ ms,
+returns to zero at $20$ ms and stays there.
+
+The left panels show a longitudinal section through the vessel axis.
+The top panel shows the radial component of the tissue displacement,
+positive outwards on both sides. The bottom panel shows pore pressure
+relative to the initial state. Red means positive and blue means negative.
+Both panels magnify the displacement **900 times** while keeping the
+colour scales fixed. The gap marks the excluded lumen. The two
+curves on the right share a time cursor. The lower curve measures the
+net rate of transfer along the whole vessel. Positive values indicate
+filtration into the tissue.
+
+- **At 13.5 ms**, the midpoint velocity reaches its first maximum of
+  $41.0$ mm/s, after the inlet flow has peaked.
+- **At 20 ms**, the inlet flow has stopped. The midpoint velocity is still
+  $11.7$ mm/s, while the tissue returns $415$ µL/s to the vessel.
+  The total exchange first changes sign between $13.5$ and $14$ ms.
+- **At 28 ms**, the midpoint velocity is $-25.4$ mm/s. Its first sign
+  change occurs between $21.5$ and $22$ ms. The solid has inertia and
+  the RCR outlet can release stored fluid after the pulse.
+
+### Run the example
+
+Use a deal.II build with SUNDIALS and the wall exchange interface from
+[MetricFlowX PR #128](https://github.com/luca-heltai/metric-flow-x/pull/128).
+Run these commands from the ImmersX source directory. CMake must find
+the compatible MetricFlowX package when it configures `build`.
 
 ~~~bash
+cmake -S . -B build
 cmake --build build --target metric_flow_x_dynamic_biot
+mpirun -np 2 build/metric_flow_x_dynamic_biot \
+  build/tutorials/metric_flow_x_dynamic_biot/cylinder_pulse.prm
+~~~
+
+The {download}`pulse template <../../tutorials/metric_flow_x_dynamic_biot/cylinder_pulse.prm.in>`
+extends the permeable cut cylinder described below. CMake expands the
+nested inputs and paths. Crank–Nicolson advances the coupled system
+over $60$ ms in $120$ steps of $0.5$ ms.
+
+The reference vessel has length $241.37$ mm and radius $9.87$ mm.
+It runs along the $x$ axis through a $100$ mm by $100$ mm cross section.
+The outer block faces are clamped and sealed. The tissue has shear modulus
+$1$ MPa, bulk modulus $100$ MPa and Biot coefficient $0.8$. Its hydraulic
+mobility along the vessel is ten times the transverse mobility. The
+[dynamic Biot formulation](dynamic-biot.md) uses displacement $u$, velocity
+$v$, total pressure $p_T$ and pore pressure $p$. This example sets the
+solid viscosities to zero and uses wall hydraulic conductivity
+$L_p=10^{-8}$ m/(Pa s) with zero oncotic pressure difference.
+
+The four 1D cells and the $6\times5\times5$ background mesh keep the
+example small. The VTU output samples the tissue at cell vertices.
+ParaView cuts the section at $y=0$ and removes $|z|<R_0$ before warping
+the two halves. Use the assembled exchange rates for a volume balance.
+The coupling evaluates the finite element fields at wall quadrature
+points, which need not coincide with the points in the movie.
+
+### Check the exchange
+
+Open `build/test_output/metric-flow-x-dynamic-biot/pulse`. For each time in
+`tissue/wall_exchange.csv`, compare `vessel_loss` with `tissue_gain`. Both
+record the signed volume per second transferred into the tissue, integrated
+along the vessel. Compare with the independent vessel balance in
+`flow/mass.csv` at the same time. Its `net_flux` counts inflow minus outflow,
+so the sum
+
+$$
+\underbrace{\frac{d}{dt}\int A\,ds - \mathrm{net\_flux}}_{\mathrm{imbalance}}
++ \int\psi\,ds
+$$
+
+should vanish. The two-rank run gave a maximum absolute difference of
+$2.12\times10^{-22}$ m³/s between the assembled exchange rates and a maximum absolute
+value of $8.04\times10^{-19}$ m³/s for this sum.
+
+### Reproduce the movie
+
+In ParaView 6.1 choose **File → Load State**, select `cylinder.pvsm` and
+choose **Search files under specified directory**. Point it at the
+`pulse` output directory above. Keep both subdirectories in place.
+The state reads `tissue/tissue.pvd` and its 121 VTUs, `flow/vessel_probes.csv`
+and `tissue/wall_exchange.csv`. Press **Play** to step through the snapshots.
+
+For batch rendering, keep {download}`render_cylinder.py <../../tutorials/metric_flow_x_dynamic_biot/render_cylinder.py>`
+beside `cylinder.pvsm` and choose a new directory for the frames.
+
+~~~bash
+pvpython --force-offscreen-rendering tutorials/metric_flow_x_dynamic_biot/render_cylinder.py \
+  build/test_output/metric-flow-x-dynamic-biot/pulse build/cylinder-frames
+ffmpeg -framerate 12 -i build/cylinder-frames/frame.%04d.png \
+  -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart build/cylinder.mp4
+~~~
+
+## Compare with a sealed vessel
+
+To isolate the effect of permeability, append these settings to a copy
+of the generated `cylinder_pulse.prm` and run the copy. The separate
+output directories preserve the permeable case.
+
+~~~text
+subsection MetricFlowX Biot coupling
+  set Wall hydraulic conductivity = 0
+end
+subsection Dynamic Biot
+  set Output directory = build/sealed/tissue
+end
+subsection MetricFlowSystem<1, 3>
+  set Output directory = build/sealed/flow
+end
+~~~
+
+The sealed wall still transmits radial forces. Pore pressure can change
+through compression and Darcy redistribution alone. The code only writes
+`wall_exchange.csv` when filtration is active.
+
+## Run the two-step reference case
+
+The short impermeable test uses a smaller inflow and an extended tissue
+mesh with a cylindrical outer boundary.
+
+~~~bash
 mpirun -np 2 build/metric_flow_x_dynamic_biot \
   build/tutorials/metric_flow_x_dynamic_biot/immersed_cylinder.prm
 ~~~
@@ -37,14 +170,14 @@ $(A-A_0)/(2\pi R_0)$. The transpose pairing applies the reaction in the
 Biot momentum row. MetricFlowX receives minus the multiplier as additional
 pressure, as in the [elastodynamics formulation](metric-flow-x-elastodynamics-coupling.md).
 The extended Biot mesh includes the fictitious material inside the cylinder.
-The wall in this example is impermeable. Changes in tissue pressure come from
+In the impermeable reference case, changes in tissue pressure come from
 the deformation of the skeleton and Darcy flow within the tissue.
 
 ## Enable filtration in the immersed wall
 
 The {download}`permeable input <../../tutorials/metric_flow_x_dynamic_biot/permeable_cylinder.prm.in>`
 sets `Wall hydraulic conductivity` under `MetricFlowX Biot coupling`.
-The signed volume lost per unit vessel length is
+The signed volumetric flow rate per unit vessel length is
 
 $$
 \psi = 2\pi R_0 L_p \left(p_{\mathrm{blood}}
