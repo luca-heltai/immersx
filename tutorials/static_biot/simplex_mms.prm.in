@@ -1,0 +1,47 @@
+# Polynomial patch test with nonzero dilation and time-dependent pressure.
+set dimension = 3
+set space dimension = 3
+
+subsection Static Biot
+  set Output directory = @TEST_OUTPUT_DIR@/biot-simplex
+  set Write VTU = true
+  subsection Domain
+    set Triangulation type = fullydistributed
+    set Grid generator = @TEST_DATA_DIR@/tests/simplex_unit_cube.msh
+    set Initial refinement = 0
+  end
+  subsection Material properties
+    subsection default
+      set Bulk compliance = 0.01
+      set Biot coefficient = 0.8
+      set Storage coefficient = 0.3
+    end
+  end
+  subsection Functions
+    subsection Initial solution
+      set Function expression = 0; 0; 0; 0.8*(1+y); 1+y
+    end
+    subsection Exact solution
+      set Function expression = t*x; 0; 0; 0.8*(1+t)*(1+y)-100*t; (1+t)*(1+y)
+    end
+    subsection Dirichlet boundary conditions
+      set Function expression = t*x; 0; 0; 0; (1+t)*(1+y)
+    end
+    subsection Right hand side
+      set Function expression = 0; 0.8*(1+t); 0
+    end
+    subsection Fluid source
+      set Function expression = 0.3*(1+y)+0.8
+    end
+  end
+  subsection Time
+    set Number of steps = 2
+  end
+  subsection Refinement
+    set Number of refinement cycles = 2
+  end
+  subsection Error
+    set Compute errors = true
+    set Maximum L2 errors = 1e-7, 1e-7, 1e-7
+  end
+end

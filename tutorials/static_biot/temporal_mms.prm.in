@@ -1,0 +1,42 @@
+# Zero flux and clamped displacement admit a spatially constant solution.
+# The pressure storage ODE exposes the first-order time discretization error.
+set dimension = 2
+set space dimension = 2
+
+subsection Static Biot
+  set Pore pressure boundary ids =
+  set Output directory = @TEST_OUTPUT_DIR@/biot-temporal
+  set Write VTU = false
+  subsection Domain
+    set Initial refinement = 2
+  end
+  subsection Material properties
+    subsection default
+      set Bulk compliance = 0.001
+      set Biot coefficient = 0.8
+      set Storage coefficient = 0.3
+    end
+  end
+  subsection Functions
+    subsection Initial solution
+      set Function expression = 0; 0; 0.8; 1
+    end
+    subsection Exact solution
+      set Function expression = 0; 0; 0.8*exp(t); exp(t)
+    end
+    subsection Fluid source
+      set Function expression = 0.3*exp(t)
+    end
+  end
+  subsection Time
+    set Number of steps = 4
+  end
+  subsection Refinement
+    set Refine = time
+    set Number of refinement cycles = 4
+  end
+  subsection Error
+    set Compute errors = true
+    set Minimum L2 rates = 0, 0.95, 0.95
+  end
+end

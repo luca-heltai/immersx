@@ -1,0 +1,71 @@
+# Rotated fiber and hydraulic axes. The solution is linear in time, so
+# backward Euler differentiates the exact solution without truncation error.
+set dimension = 2
+set space dimension = 2
+
+subsection Static Biot
+  set Dirichlet boundary ids = 0, 2, 3
+  set Neumann boundary ids = 1
+  set Pore pressure boundary ids = 0, 1, 2
+  set Flux boundary ids = 3
+  set Output directory = @TEST_OUTPUT_DIR@/biot-spatial
+  set Write VTU = false
+  subsection Domain
+    set Grid generator = hyper_cube
+    set Grid generator arguments = 0:1:true
+    set Initial refinement = 2
+  end
+  subsection Material properties
+    subsection default
+      set Shear modulus = 2
+      set Bulk compliance = 1e-6
+      set Fiber modulus = 3
+      set Fiber direction = 1, 1
+      set Biot coefficient = 0.8
+      set Biot anisotropy = 0.4
+      set Storage coefficient = 0.2
+      set Axial mobility = 0.9
+      set Transverse mobility = 0.1
+      set Hydraulic direction = 1, -1
+    end
+  end
+  subsection Functions
+    subsection Exact solution
+      set Function constants = chi=1e-6
+      set Function expression = (1+t)*(1+chi/3)*x^3; -3*(1+t)*x^2*y; (1+t)*(0.8*(x^2+x*y+2*y^2)-x^2); (1+t)*(x^2+x*y+2*y^2)
+    end
+    subsection Initial solution
+      set Function constants = chi=1e-6
+      set Function expression = (1+chi/3)*x^3; -3*x^2*y; 0.8*(x^2+x*y+2*y^2)-x^2; x^2+x*y+2*y^2
+    end
+    subsection Dirichlet boundary conditions
+      set Function constants = chi=1e-6
+      set Function expression = (1+t)*(1+chi/3)*x^3; -3*(1+t)*x^2*y; 0; (1+t)*(x^2+x*y+2*y^2)
+    end
+    subsection Right hand side
+      set Function constants = chi=1e-6
+      set Function expression = (1+t)*((14.5-8*(3+chi/2))*x+0.8*(2*x+y)+0.2*(x+4*y)); (1+t)*(16.5*y+0.2*(2*x+y)+0.8*(x+4*y))
+    end
+    subsection Fluid source
+      set Function constants = chi=1e-6
+      set Function expression = 0.2*(x^2+x*y+2*y^2)+0.8*chi*x^2-1.2*x*y-2.2*(1+t)
+    end
+    subsection Neumann boundary conditions 1
+      set Function constants = chi=1e-6
+      set Function expression = (1+t)*(13+2*chi-0.8*(1+y+2*y^2)); (1+t)*(-16.5*y-0.2*(1+y+2*y^2))
+    end
+    subsection Outward Darcy flux
+      set Function expression = (1+t)*(0.3*x-1.6)
+    end
+  end
+  subsection Time
+    set Number of steps = 2
+  end
+  subsection Refinement
+    set Number of refinement cycles = 4
+  end
+  subsection Error
+    set Compute errors = true
+    set Minimum L2 rates = 2.2, 1.7, 1.7
+  end
+end

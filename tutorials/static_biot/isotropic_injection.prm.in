@@ -1,0 +1,16 @@
+# Isotropic hydraulic control with the same determinant in each material.
+include @IMMERSX_BINARY_DIR@/tutorials/static_biot/anisotropic_injection.prm
+
+subsection Static Biot
+  set Output name = isotropic
+  subsection Material properties
+    subsection left
+      set Axial mobility = 0.0173205080756888
+      set Transverse mobility = 0.0173205080756888
+    end
+    subsection right
+      set Axial mobility = 0.0126491106406735
+      set Transverse mobility = 0.0126491106406735
+    end
+  end
+end

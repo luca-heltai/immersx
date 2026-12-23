@@ -1,0 +1,49 @@
+# Dimensionless fluid pulse in a saturated, clamped two-layer square.
+set dimension = 2
+set space dimension = 2
+
+subsection Static Biot
+  set Dirichlet boundary ids = 1, 2, 3, 4
+  set Pore pressure boundary ids = 2
+  set Output directory = @IMMERSX_BINARY_DIR@/biot-injection
+  set Output name = anisotropic
+  set Output every n steps = 1
+  subsection Domain
+    set Grid generator = @TEST_DATA_DIR@/tests/static_biot_two_materials.msh
+    set Initial refinement = 5
+  end
+  subsection Material properties
+    set Material tags by material id = 10: left, 20: right
+    subsection left
+      set Shear modulus = 1
+      set Bulk compliance = 0.005
+      set Fiber modulus = 1
+      set Fiber direction = 1, 1
+      set Biot coefficient = 0.85
+      set Storage coefficient = 0.2
+      set Axial mobility = 0.1
+      set Transverse mobility = 0.003
+      set Hydraulic direction = 1, 1
+    end
+    subsection right
+      set Shear modulus = 2.5
+      set Bulk compliance = 0.005
+      set Fiber modulus = 4
+      set Fiber direction = 1, -1
+      set Biot coefficient = 0.85
+      set Storage coefficient = 0.3
+      set Axial mobility = 0.04
+      set Transverse mobility = 0.004
+      set Hydraulic direction = 1, -1
+    end
+  end
+  subsection Functions
+    subsection Fluid source
+      set Function expression = if(t<0.45,18*sin(pi*t/0.45)^2*exp(-((x-0.22)^2+(y-0.36)^2)/0.07^2),0)
+    end
+  end
+  subsection Time
+    set Final time = 2
+    set Number of steps = 80
+  end
+end
