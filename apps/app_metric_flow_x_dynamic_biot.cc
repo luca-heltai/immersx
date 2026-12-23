@@ -11,11 +11,16 @@
 #include <immersx/core/sundials_ida_adapter.h>
 #include <immersx/physics/dynamic_biot_semidiscrete.h>
 #include <immersx/physics/metric_flow_x.h>
+#include <immersx/physics/metric_flow_x_starling.h>
 #include <immersx/physics/metric_flow_x_wall.h>
 
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
+#include <limits>
+
+#include "metric_flow_x_dynamic_biot_resolved.h"
 
 namespace
 {
@@ -48,13 +53,102 @@ namespace
                          "Linear solver for the coupled Jacobian.",
                          ParameterAcceptor::prm,
                          Patterns::Selection("iterative|umfpack|mumps"));
+    ParameterAcceptor geometry("/MetricFlowX Biot coupling/");
+    std::string       tissue_domain = "extended";
+    double            ghost_penalty = .05;
+    geometry.add_parameter(
+      "Tissue domain",
+      tissue_domain,
+      "Use the extended Biot tissue or exclude a straight cylindrical lumen.",
+      ParameterAcceptor::prm,
+      Patterns::Selection("extended|exclude_lumen|resolved_lumen"));
+    geometry.add_parameter(
+      "Ghost penalty",
+      ghost_penalty,
+      "Penalty multiplier on tissue faces adjacent to the cut.",
+      ParameterAcceptor::prm,
+      Patterns::Double(0.));
+    unsigned int circumference_points = 16;
+    geometry.add_parameter(
+      "Circumference points",
+      circumference_points,
+      "Number of quadrature points around each reference wall section.",
+      ParameterAcceptor::prm,
+      Patterns::Integer(3));
+    double wall_conductivity = 0., oncotic_pressure = 0.;
+    geometry.add_parameter(
+      "Wall hydraulic conductivity",
+      wall_conductivity,
+      "Hydraulic conductivity of the reference wall. Zero gives an impermeable wall.",
+      ParameterAcceptor::prm,
+      Patterns::Double(0.));
+    geometry.add_parameter(
+      "Oncotic pressure difference",
+      oncotic_pressure,
+      "Effective blood minus tissue oncotic pressure in the Starling law.");
+    Application::ResolvedVesselParameters resolved_parameters;
     flow.initialize_params(filename);
+    if (tissue_domain == "resolved_lumen")
+      {
+#ifdef IMMERSX_METRIC_FLOW_X_RESOLVED_LUMEN
+        AssertThrow(
+          wall_conductivity == 0. && oncotic_pressure == 0.,
+          ExcMessage(
+            "The resolved lumen uses pressure continuity across the open surface."));
+        Application::run_resolved_lumen(resolved_parameters,
+                                        parameters,
+                                        time,
+                                        ida,
+                                        steps,
+                                        linear_solver,
+                                        comm);
+        return;
+#else
+        AssertThrow(
+          false,
+          ExcMessage(
+            "The resolved lumen requires a MetricFlowX package with MixedVessel."));
+#endif
+      }
+    wall_lift.circumference_points = circumference_points;
     flow.setup();
 
     // Use the same time interval when projecting the Biot initial data.
     parameters.initial_time = time.initial_time;
     parameters.final_time   = time.final_time;
     DynamicBiotProblem<3> tissue(parameters, comm);
+    if (tissue_domain == "exclude_lumen")
+      {
+        std::array<double, 3> low, high;
+        low.fill(std::numeric_limits<double>::infinity());
+        high.fill(-std::numeric_limits<double>::infinity());
+        for (const auto &cell : flow.dof_handler().active_cell_iterators())
+          if (cell->is_locally_owned())
+            for (const auto vertex : cell->vertex_indices())
+              {
+                const auto                  point = cell->vertex(vertex);
+                const std::array<double, 3> values{
+                  {point[1], point[2], flow.reference_area(cell, point)}};
+                for (unsigned int i = 0; i < values.size(); ++i)
+                  {
+                    low[i]  = std::min(low[i], values[i]);
+                    high[i] = std::max(high[i], values[i]);
+                  }
+              }
+        for (unsigned int i = 0; i < low.size(); ++i)
+          {
+            low[i]  = Utilities::MPI::min(low[i], comm);
+            high[i] = Utilities::MPI::max(high[i], comm);
+          }
+        AssertThrow(
+          low[0] == high[0] && low[1] == high[1] && low[2] == high[2] &&
+            low[2] > 0.,
+          ExcMessage(
+            "Cylindrical exclusion requires a single x-aligned vessel of constant radius."));
+        tissue.exclude_cylinder(Point<3>(0., low[0], low[1]),
+                                std::sqrt(low[2] / numbers::PI),
+                                ghost_penalty);
+      }
     tissue.initialize();
 
     if (multiplier_parameters.finite_element == "auto")
@@ -117,6 +211,17 @@ namespace
                      vessel.state}),
                   "wall");
 
+    const auto wall_exchange =
+      add_starling_exchange(adapter,
+                            flow,
+                            vessel.state,
+                            solid.pore_pressure,
+                            coupling.fields().multiplier,
+                            projection,
+                            circumference_points,
+                            wall_conductivity,
+                            oncotic_pressure);
+
     auto state = adapter.make_state(), rate = adapter.make_state();
     initialize_dynamic_biot_adapter_state(
       adapter, tissue_handle, tissue, state, rate);
@@ -142,6 +247,16 @@ namespace
       std::filesystem::path(parameters.output_directory);
     std::filesystem::create_directories(output_directory);
     std::vector<std::pair<double, std::string>> records;
+    std::ofstream                               exchange_history;
+    if (wall_exchange && Utilities::MPI::this_mpi_process(comm) == 0)
+      {
+        exchange_history.open(output_directory / "wall_exchange.csv");
+        exchange_history << "time,vessel_loss,tissue_gain,defect\n";
+      }
+    const unsigned int exchange_output_ok =
+      !wall_exchange || Utilities::MPI::this_mpi_process(comm) != 0 ||
+      exchange_history.good();
+    AssertThrow(Utilities::MPI::min(exchange_output_ok, comm), ExcIO());
     flow.open_output_files();
     adapter.set_output_step([&](const double       t,
                                 const State       &y,
@@ -160,6 +275,18 @@ namespace
         {
           tissue_state.block(i) = adapter.field(y, solid_ids[i]);
           tissue_rate.block(i)  = adapter.field(ydot, solid_ids[i]);
+        }
+      if (wall_exchange)
+        {
+          const auto [vessel_loss, tissue_gain] =
+            wall_exchange(t,
+                          adapter.field(y, vessel.state),
+                          adapter.field(y, solid.pore_pressure),
+                          adapter.field(y, wall_pressure));
+          if (Utilities::MPI::this_mpi_process(comm) == 0)
+            exchange_history << std::setprecision(17) << t << ',' << vessel_loss
+                             << ',' << tissue_gain << ','
+                             << vessel_loss - tissue_gain << '\n';
         }
       tissue.accept_state(tissue_state, tissue_rate, t);
       const auto name =

@@ -4,6 +4,9 @@
 #define immersx_dynamic_biot_h
 #include <immersx/core/contributor.h>
 #include <immersx/physics/static_biot.h>
+
+#include <map>
+#include <optional>
 namespace ImmersX
 {
   template <int dim>
@@ -50,6 +53,13 @@ namespace ImmersX
     using typename Base::MatrixType;
     using typename Base::VectorType;
 
+    /** Exclude an x-aligned cylinder through a Cartesian tissue mesh.
+     * Configure before initialize(). The area of the fixed reference lumen
+     * sets the cut geometry throughout the integration.
+     */
+    void
+    exclude_cylinder(const Point<dim> &axis, double radius, double penalty);
+
     /** Update the native state after an integrator accepts a coupled step. */
     void
     accept_state(const VectorType &solution,
@@ -92,6 +102,33 @@ namespace ImmersX
 
   private:
     friend struct BiotPreconditioner<dim>;
+    struct ExcludedCylinder
+    {
+      Point<dim>                        axis;
+      double                            radius;
+      double                            penalty;
+      std::map<CellId, Quadrature<dim>> quadratures;
+    };
+
+    std::optional<ExcludedCylinder> lumen;
+
+    void
+    setup_excluded_cylinder();
+
+    const Quadrature<dim> *
+    tissue_quadrature(
+      const typename DoFHandler<dim>::active_cell_iterator &cell) const;
+
+    bool
+    ghost_penalty_face(
+      const typename DoFHandler<dim>::active_cell_iterator &cell,
+      unsigned int                                          face) const;
+
+    using GhostEntry = std::function<
+      void(types::global_dof_index, types::global_dof_index, double, double)>;
+    void
+    visit_ghost_penalty(const GhostEntry &entry) const;
+
     void
     initialize_consistent();
     void
