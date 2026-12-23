@@ -222,15 +222,15 @@
         <Domain name="range" id="823.NumberOfTableValues.range"/>
       </Property>
       <Property name="RGBPoints" id="823.RGBPoints" number_of_elements="28">
-        <Element index="0" value="-4"/>
+        <Element index="0" value="-2"/>
         <Element index="1" value="0.06"/>
         <Element index="2" value="0.18"/>
         <Element index="3" value="0.43"/>
-        <Element index="4" value="-1.4"/>
+        <Element index="4" value="-0.7"/>
         <Element index="5" value="0.05"/>
         <Element index="6" value="0.5"/>
         <Element index="7" value="0.72"/>
-        <Element index="8" value="-0.32"/>
+        <Element index="8" value="-0.16"/>
         <Element index="9" value="0.6"/>
         <Element index="10" value="0.84"/>
         <Element index="11" value="0.91"/>
@@ -238,15 +238,15 @@
         <Element index="13" value="0.985"/>
         <Element index="14" value="0.98"/>
         <Element index="15" value="0.93"/>
-        <Element index="16" value="0.32"/>
+        <Element index="16" value="0.16"/>
         <Element index="17" value="1"/>
         <Element index="18" value="0.84"/>
         <Element index="19" value="0.62"/>
-        <Element index="20" value="1.4"/>
+        <Element index="20" value="0.7"/>
         <Element index="21" value="0.93"/>
         <Element index="22" value="0.37"/>
         <Element index="23" value="0.17"/>
-        <Element index="24" value="4"/>
+        <Element index="24" value="2"/>
         <Element index="25" value="0.54"/>
         <Element index="26" value="0.04"/>
         <Element index="27" value="0.18"/>
@@ -389,15 +389,15 @@
         <Domain name="range" id="826.NumberOfTableValues.range"/>
       </Property>
       <Property name="RGBPoints" id="826.RGBPoints" number_of_elements="28">
-        <Element index="0" value="-4"/>
+        <Element index="0" value="-12"/>
         <Element index="1" value="0.06"/>
         <Element index="2" value="0.18"/>
         <Element index="3" value="0.43"/>
-        <Element index="4" value="-1.4"/>
+        <Element index="4" value="-4.199999999999999"/>
         <Element index="5" value="0.05"/>
         <Element index="6" value="0.5"/>
         <Element index="7" value="0.72"/>
-        <Element index="8" value="-0.32"/>
+        <Element index="8" value="-0.96"/>
         <Element index="9" value="0.6"/>
         <Element index="10" value="0.84"/>
         <Element index="11" value="0.91"/>
@@ -405,15 +405,15 @@
         <Element index="13" value="0.985"/>
         <Element index="14" value="0.98"/>
         <Element index="15" value="0.93"/>
-        <Element index="16" value="0.32"/>
+        <Element index="16" value="0.96"/>
         <Element index="17" value="1"/>
         <Element index="18" value="0.84"/>
         <Element index="19" value="0.62"/>
-        <Element index="20" value="1.4"/>
+        <Element index="20" value="4.199999999999999"/>
         <Element index="21" value="0.93"/>
         <Element index="22" value="0.37"/>
         <Element index="23" value="0.17"/>
-        <Element index="24" value="4"/>
+        <Element index="24" value="12"/>
         <Element index="25" value="0.54"/>
         <Element index="26" value="0.04"/>
         <Element index="27" value="0.18"/>
@@ -12176,7 +12176,7 @@
         <Domain name="groups" id="810.ScalarOpacityFunction.groups"/>
       </Property>
       <Property name="ScalarOpacityUnitDistance" id="810.ScalarOpacityUnitDistance" number_of_elements="1">
-        <Element index="0" value="0.06280159271599124"/>
+        <Element index="0" value="0.027431122275507695"/>
         <Domain name="bounds" id="810.ScalarOpacityUnitDistance.bounds"/>
       </Property>
       <Property name="Scale" id="810.Scale" number_of_elements="3">
@@ -13285,7 +13285,7 @@
         <Domain name="groups" id="1577.ScalarOpacityFunction.groups"/>
       </Property>
       <Property name="ScalarOpacityUnitDistance" id="1577.ScalarOpacityUnitDistance" number_of_elements="1">
-        <Element index="0" value="0.06280159271599124"/>
+        <Element index="0" value="0.027431122275507695"/>
         <Domain name="bounds" id="1577.ScalarOpacityUnitDistance.bounds"/>
       </Property>
       <Property name="Scale" id="1577.Scale" number_of_elements="3">
@@ -14290,11 +14290,11 @@
         <Element index="0" value=""/>
       </Property>
       <Property name="CustomLabels" id="833.CustomLabels" number_of_elements="5">
-        <Element index="0" value="-4"/>
-        <Element index="1" value="-2"/>
+        <Element index="0" value="-12"/>
+        <Element index="1" value="-6"/>
         <Element index="2" value="0"/>
-        <Element index="3" value="2"/>
-        <Element index="4" value="4"/>
+        <Element index="3" value="6"/>
+        <Element index="4" value="12"/>
       </Property>
       <Property name="DataRangeLabelFormat" id="833.DataRangeLabelFormat" number_of_elements="1">
         <Element index="0" value="{:&#x3c;#6.1e}"/>
@@ -14570,11 +14570,11 @@
         <Element index="0" value=""/>
       </Property>
       <Property name="CustomLabels" id="1593.CustomLabels" number_of_elements="5">
-        <Element index="0" value="-4"/>
-        <Element index="1" value="-2"/>
+        <Element index="0" value="-2"/>
+        <Element index="1" value="-1"/>
         <Element index="2" value="0"/>
-        <Element index="3" value="2"/>
-        <Element index="4" value="4"/>
+        <Element index="3" value="1"/>
+        <Element index="4" value="2"/>
       </Property>
       <Property name="DataRangeLabelFormat" id="1593.DataRangeLabelFormat" number_of_elements="1">
         <Element index="0" value="{:&#x3c;#6.1e}"/>
@@ -15026,7 +15026,7 @@
     </Proxy>
     <Proxy group="sources" type="TextSource" id="1851" servers="1">
       <Property name="Text" id="1851.Text" number_of_elements="1">
-        <Element index="0" value="Deformation x 900"/>
+        <Element index="0" value="Deformation x 300"/>
       </Property>
     </Proxy>
     <Proxy group="filters" type="WarpVector" id="470" servers="1">
@@ -15037,7 +15037,7 @@
         <Domain name="input_type" id="470.Input.input_type"/>
       </Property>
       <Property name="ScaleFactor" id="470.ScaleFactor" number_of_elements="1">
-        <Element index="0" value="900"/>
+        <Element index="0" value="300"/>
         <Domain name="range" id="470.ScaleFactor.range"/>
       </Property>
       <Property name="SelectInputVectors" id="470.SelectInputVectors" number_of_elements="5">
@@ -15819,7 +15819,7 @@
         <Domain name="bool" id="1994.MergeConsecutiveDelimiters.bool"/>
       </Property>
       <Property name="Preview" id="1994.Preview" number_of_elements="1">
-        <Element index="0" value="time_s,vessel_id,pressure_Pa,flow_m3_s,area_m2,velocity_m_s&#xd;&#xa;0,0,0,0,0.00030604999999999999,0&#xd;&#xa;0.00050000000000000001,0,0.23895168984647888,2.5340396649318636e-09,0.00030604997088122575,8.2798232512013318e-06&#xd;&#xa;0.001,0,3.6210172274911874,1.3988863162038567e-08,0.00030604983592504042,4.5707795005859126e-05&#xd;&#xa;0.0015,0,13.302215536174819,4.5027485423408843e-08,0.0003060495273099428,0.00014712483243866788&#xd;&#xa;0.002,0,32.424391320447711,1.1071090399307422e-07,0.00030604907246760486,0.00036174232811894214&#xd;&#xa;0.0025000000000000001,0,65.413834534833356,2.2767878730713413e-07,0.00030604868790066938,0.00074392995725251776&#xd;&#xa;0.0030000000000000001,0,117.01187611721818,4.1078395595399201e-07,0.00030604881942449696,0.0013422170904839367&#xd;&#xa;0.0035000000000000001,0,190.80386276132734,6.7036596454039353e-07,0.00030605003664947635,0.0021903802785953382&#xd;&#xa;0.0040000000000000001,0,288.9688369493652,1.0116165811032473e-06,0.00030605282593349127,0.0033053659217741806&#xd;&#xa;"/>
+        <Element index="0" value="time_s,vessel_id,pressure_Pa,flow_m3_s,area_m2,velocity_m_s&#xd;&#xa;0,0,0,0,0.00030604999999999999,0&#xd;&#xa;0.00050000000000000001,0,0.029408564118552638,7.4146818300349819e-11,0.00030605000080968146,2.4227027643910496e-07&#xd;&#xa;0.001,0,0.21626513370451733,6.4293714268937969e-10,0.00030604999447755534,2.1007585502065105e-06&#xd;&#xa;0.0015,0,0.73883100576224237,2.7921936304544802e-09,0.00030604992010440204,9.123327428094038e-06&#xd;&#xa;0.002,0,1.5842186254018387,8.7938832373194246e-09,0.00030604962042280484,2.8733521136771067e-05&#xd;&#xa;0.0025000000000000001,0,2.5390908613296399,2.3486255008815033e-08,0.00030604889172879162,7.6740206037496852e-05&#xd;&#xa;0.0030000000000000001,0,3.6929351269050956,5.5633200659983638e-08,0.00030604764255066105,0.0001817795431989792&#xd;&#xa;0.0035000000000000001,0,5.8473718352594366,1.174770504676327e-07,0.00030604607272670934,0.00038385413483981037&#xd;&#xa;0.0040000000000000001,0,10.395353863305473,2.2253462350258015e-07,0.00030604476931541194,0.00072713094884897171&#xd;&#xa;"/>
       </Property>
       <Property name="SkippedLines" id="1994.SkippedLines" number_of_elements="1">
         <Element index="0" value="0"/>
@@ -15862,7 +15862,7 @@
         <Domain name="bool" id="2066.MergeConsecutiveDelimiters.bool"/>
       </Property>
       <Property name="Preview" id="2066.Preview" number_of_elements="1">
-        <Element index="0" value="time,vessel_loss,tissue_gain,defect&#xd;&#xa;0,0,0,0&#xd;&#xa;0.00050000000000000001,4.6889784957550708e-10,4.6889784957550708e-10,0&#xd;&#xa;0.001,2.0757154665852915e-09,2.075715466585292e-09,-4.1359030627651384e-25&#xd;&#xa;0.0015,5.4628602038824243e-09,5.4628602038824251e-09,-8.2718061255302767e-25&#xd;&#xa;0.002,1.0909990940255755e-08,1.0909990940255755e-08,0&#xd;&#xa;0.0025000000000000001,1.8630872148108567e-08,1.8630872148108567e-08,0&#xd;&#xa;0.0030000000000000001,2.8832606890124667e-08,2.8832606890124658e-08,9.9261673506363321e-24&#xd;&#xa;0.0035000000000000001,4.1689730988189755e-08,4.1689730988189762e-08,-6.6174449004242214e-24&#xd;&#xa;0.0040000000000000001,5.7191098676872066e-08,5.7191098676872072e-08,-6.6174449004242214e-24&#xd;&#xa;"/>
+        <Element index="0" value="time,vessel_loss,tissue_gain,defect&#xd;&#xa;0,0,0,0&#xd;&#xa;0.00050000000000000001,-4.1890297480948587e-11,-4.1890297480948574e-11,-1.2924697071141057e-26&#xd;&#xa;0.001,-1.8676381727753813e-10,-1.8676381727753808e-10,-5.169878828456423e-26&#xd;&#xa;0.0015,-4.2863702689950242e-10,-4.2863702689950237e-10,-5.169878828456423e-26&#xd;&#xa;0.002,-6.7347270671730492e-10,-6.7347270671730502e-10,1.0339757656912846e-25&#xd;&#xa;0.0025000000000000001,-8.5161255827692266e-10,-8.5161255827692266e-10,0&#xd;&#xa;0.0030000000000000001,-9.1053590354756276e-10,-9.1053590354756266e-10,-1.0339757656912846e-25&#xd;&#xa;0.0035000000000000001,-7.888320003740801e-10,-7.8883200037407989e-10,-2.0679515313825692e-25&#xd;&#xa;0.0040000000000000001,-4.5219400854714084e-10,-4.5219400854714064e-10,-2.0679515313825692e-25&#xd;&#xa;"/>
       </Property>
       <Property name="SkippedLines" id="2066.SkippedLines" number_of_elements="1">
         <Element index="0" value="0"/>
@@ -16313,10 +16313,10 @@
         <Domain name="bool" id="1981.LeftAxisLogScale.bool"/>
       </Property>
       <Property name="LeftAxisRangeMaximum" id="1981.LeftAxisRangeMaximum" number_of_elements="1">
-        <Element index="0" value="50"/>
+        <Element index="0" value="40"/>
       </Property>
       <Property name="LeftAxisRangeMinimum" id="1981.LeftAxisRangeMinimum" number_of_elements="1">
-        <Element index="0" value="-30"/>
+        <Element index="0" value="-40"/>
       </Property>
       <Property name="LeftAxisTitle" id="1981.LeftAxisTitle" number_of_elements="1">
         <Element index="0" value="Velocity (mm/s)"/>
@@ -16896,10 +16896,10 @@
         <Domain name="bool" id="2064.LeftAxisLogScale.bool"/>
       </Property>
       <Property name="LeftAxisRangeMaximum" id="2064.LeftAxisRangeMaximum" number_of_elements="1">
-        <Element index="0" value="500"/>
+        <Element index="0" value="100"/>
       </Property>
       <Property name="LeftAxisRangeMinimum" id="2064.LeftAxisRangeMinimum" number_of_elements="1">
-        <Element index="0" value="-500"/>
+        <Element index="0" value="-100"/>
       </Property>
       <Property name="LeftAxisTitle" id="2064.LeftAxisTitle" number_of_elements="1">
         <Element index="0" value="Flow (µL/s)"/>
@@ -18973,8 +18973,8 @@
       <Item id="493" name="CleantoGrid1" logname="CleantoGrid1"/>
       <Item id="2078" name="Clock time" logname="Clock time"/>
       <Item id="2006" name="Clock time_s" logname="Clock time_s"/>
-      <Item id="1851" name="Deformation x 900" logname="Deformation x 900"/>
-      <Item id="470" name="Displacement x 900" logname="Displacement x 900"/>
+      <Item id="1851" name="Deformation x 300" logname="Deformation x 300"/>
+      <Item id="470" name="Displacement x 300" logname="Displacement x 300"/>
       <Item id="516" name="ExtractSurface1" logname="ExtractSurface1"/>
       <Item id="2090" name="Flow across the wall" logname="Flow across the wall"/>
       <Item id="1234" name="Inlet" logname="Inlet"/>

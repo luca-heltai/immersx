@@ -29,20 +29,21 @@ The left panels show a longitudinal section through the vessel axis.
 The top panel shows the radial component of the tissue displacement,
 positive outwards on both sides. The bottom panel shows pore pressure
 relative to the initial state. Red means positive and blue means negative.
-Both panels magnify the displacement **900 times** while keeping the
+Both panels magnify the displacement **300 times** while keeping the
 colour scales fixed. The gap marks the excluded lumen. The two
 curves on the right share a time cursor. The lower curve measures the
 net rate of transfer along the whole vessel. Positive values indicate
 filtration into the tissue.
 
-- **At 13.5 ms**, the midpoint velocity reaches its first maximum of
-  $41.0$ mm/s, after the inlet flow has peaked.
-- **At 20 ms**, the inlet flow has stopped. The midpoint velocity is still
-  $11.7$ mm/s, while the tissue returns $415$ µL/s to the vessel.
-  The total exchange first changes sign between $13.5$ and $14$ ms.
-- **At 28 ms**, the midpoint velocity is $-25.4$ mm/s. Its first sign
-  change occurs between $21.5$ and $22$ ms. The solid has inertia and
-  the RCR outlet can release stored fluid after the pulse.
+- **At 13.5 ms**, blood moves towards the outlet at $29.6$ mm/s at
+  mid-vessel. The wall transfers $46.4$ µL/s into the tissue.
+- **At 20 ms**, the inlet flow has stopped. The midpoint velocity has
+  passed its first peak of $35.9$ mm/s at $17.5$ ms. The net transfer
+  into the tissue has fallen to $7.66$ µL/s.
+- **At 28 ms**, the midpoint velocity is still positive at $4.18$ mm/s,
+  while the tissue returns $66.3$ µL/s to the vessel. The net wall flow
+  switched direction between $20.5$ and $21$ ms. The midpoint velocity
+  changes sign between $28.5$ and $29$ ms.
 
 ### Run the example
 
@@ -54,7 +55,7 @@ the compatible MetricFlowX package when it configures `build`.
 ~~~bash
 cmake -S . -B build
 cmake --build build --target metric_flow_x_dynamic_biot
-mpirun -np 2 build/metric_flow_x_dynamic_biot \
+mpirun -np 48 build/metric_flow_x_dynamic_biot \
   build/tutorials/metric_flow_x_dynamic_biot/cylinder_pulse.prm
 ~~~
 
@@ -73,8 +74,14 @@ $v$, total pressure $p_T$ and pore pressure $p$. This example sets the
 solid viscosities to zero and uses wall hydraulic conductivity
 $L_p=10^{-8}$ m/(Pa s) with zero oncotic pressure difference.
 
-The four 1D cells and the $6\times5\times5$ background mesh keep the
-example small. The VTU output samples the tissue at cell vertices.
+The pulse uses four 1D cells. Two uniform refinements in the solid
+turn the $6\times5\times5$ background grid into $24\times20\times20$
+cells. We used 48 MPI ranks and a relative tolerance of $0.1$ for the
+inner Schur solve in the preconditioner. The outer FGMRES stopping
+criteria are unchanged. This example takes several hours on a compute
+node. For a short check, use the two-step reference case below.
+
+The VTU output samples the tissue at cell vertices.
 ParaView cuts the section at $y=0$ and removes $|z|<R_0$ before warping
 the two halves. Use the assembled exchange rates for a volume balance.
 The coupling evaluates the finite element fields at wall quadrature
@@ -94,9 +101,9 @@ $$
 + \int\psi\,ds
 $$
 
-should vanish. The two-rank run gave a maximum absolute difference of
-$2.12\times10^{-22}$ m³/s between the assembled exchange rates and a maximum absolute
-value of $8.04\times10^{-19}$ m³/s for this sum.
+should vanish. The 48-rank run gave a maximum absolute difference of
+$2.65\times10^{-23}$ m³/s between the assembled exchange rates and a maximum absolute
+value of $2.82\times10^{-18}$ m³/s for this sum.
 
 ### Reproduce the movie
 

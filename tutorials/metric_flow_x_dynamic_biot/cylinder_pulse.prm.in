@@ -8,6 +8,7 @@ end
 subsection Dynamic Biot
   set Output directory = @TEST_OUTPUT_DIR@/metric-flow-x-dynamic-biot/pulse/tissue
   subsection Domain
+    set Initial refinement = 2
     set Grid generator arguments = 6, 5, 5: -0.120685, -0.05, -0.05: 0.120685, 0.05, 0.05: false
   end
 end
@@ -18,6 +19,11 @@ subsection MetricFlowSystem<1, 3>
   set Output mass conservation CSV file = mass.csv
   set Output terminal CSV file = terminals.csv
   subsection IDA parameters
+    subsection Linear solver
+      subsection Schur complement
+        set Relative tolerance = 0.1
+      end
+    end
     set Final time = 0.06
     set Time interval between each output = 0.0005
   end
