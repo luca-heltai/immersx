@@ -21,7 +21,7 @@ def get_json(url, headers=None):
         return json.load(response), response.headers
 
 
-def resolve(repository, fallback=None):
+def resolve(repository):
     query = urlencode({"service": "ghcr.io", "scope": f"repository:{repository}:pull"})
     token, _ = get_json(f"{REGISTRY}/token?{query}")
     auth = {"Authorization": f"Bearer {token['token']}"}
@@ -48,8 +48,6 @@ def resolve(repository, fallback=None):
                 raise ValueError("Unexpected registry pagination link")
 
     if not releases:
-        if fallback:
-            return resolve(fallback)
         raise ValueError("no published stable vX.Y.Z tag")
     _, tag = max(releases)
     index, headers = get_json(
@@ -70,8 +68,9 @@ def resolve(repository, fallback=None):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(f"Usage: {sys.argv[0]} OWNER/IMAGE")
     try:
-        fallback = sys.argv[2] if len(sys.argv) > 2 else None
-        print(resolve(sys.argv[1], fallback))
+        print(resolve(sys.argv[1]))
     except (OSError, ValueError, KeyError) as error:
         sys.exit(f"Cannot resolve a stable container release for {sys.argv[1]}: {error}")

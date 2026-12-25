@@ -141,7 +141,9 @@ for the Debug plugin. The build consumes the published Coral and MetricFlowX
 SDK images. The dealii-X integration repository provides the Compose stack
 and the SSH/Slurm execution service built on top of this image.
 
-Development builds consume the Coral and MetricFlowX `main` images. For a
+Development builds use `ghcr.io/2listic/coral-cpp:main` and the MetricFlowX
+`main` image. Publish a stable `coral-cpp` SDK before tagging ImmersX.
+The `2listic/coral` package now supplies the desktop application. For a
 stable ImmersX Git tag such as `v1.2.3`, the workflow selects the highest
 published stable `vX.Y.Z` tag for each SDK. Both selected tags must contain
 Linux AMD64 and ARM64. The workflow uses the same resolved image digests for
