@@ -34,13 +34,14 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<Interaction>();
 
     using MakeLift = std::function<Geometry(const Modal &, const Lift &)>;
-    coral::NodeObject::register_function(
-      MakeLift([](const Modal &field, const Lift &lift) {
-        return std::make_shared<NativeGeometry>(
-          ImmersX::modal_lift(field, lift));
-      }),
-      {"ImmersX::modal_lift", "modal_coefficients", "lift_parameters"},
-      method_metadata(
+    coral::register_function("ImmersX::modal_lift",
+                             MakeLift([](const Modal &field, const Lift &lift) {
+                               return std::make_shared<NativeGeometry>(
+                                 ImmersX::modal_lift(field, lift));
+                             }))
+      .input("modal_coefficients")
+      .input("lift_parameters")
+      .metadata(method_metadata(
         "Modal lift",
         "Modal lift",
         "Spatial radius",
@@ -49,7 +50,8 @@ namespace ImmersX::Coral
         "create"));
     using MakeImportedLift =
       std::function<Geometry(const Modal &, const Lift &, const Input &)>;
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::imported_modal_lift",
       MakeImportedLift(
         [](const Modal &field, const Lift &lift, const Input &radius) {
           return std::make_shared<NativeGeometry>(
@@ -57,12 +59,11 @@ namespace ImmersX::Coral
                                 lift,
                                 ImmersX::modal_radius(ImmersX::frozen(
                                   radius.field(), radius.coefficients()))));
-        }),
-      {"ImmersX::imported_modal_lift",
-       "modal_coefficients",
-       "lift_parameters",
-       "radius_field"},
-      method_metadata(
+        }))
+      .input("modal_coefficients")
+      .input("lift_parameters")
+      .input("radius_field")
+      .metadata(method_metadata(
         "Modal lift",
         "Modal lift",
         "Imported radius",
@@ -70,7 +71,8 @@ namespace ImmersX::Coral
         "ModalLift",
         "create"));
     using MakeData = std::function<Function(const std::string &, const Lift &)>;
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::modal_data",
       MakeData([](const std::string &expressions, const Lift &lift) {
         const ImmersX::TensorProductLiftSupport<1, 2, 3> resolved(
           lift.parameters());
@@ -82,9 +84,10 @@ namespace ImmersX::Coral
                               {"E", dealii::numbers::E}},
                              true);
         return Function{function};
-      }),
-      {"ImmersX::modal_data", "coefficient_expressions", "lift_parameters"},
-      method_metadata(
+      }))
+      .input("coefficient_expressions")
+      .input("lift_parameters")
+      .metadata(method_metadata(
         "Modal data",
         "Modal data",
         "Selected-mode coefficients",
@@ -99,7 +102,8 @@ namespace ImmersX::Coral
                                                    const std::string &,
                                                    const Lift &,
                                                    const std::string &)>;
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::imported_modal_data",
       ImportedDataFactory([](const DomainHandle &domain,
                              const std::string  &expressions,
                              const Lift         &lift,
@@ -110,13 +114,12 @@ namespace ImmersX::Coral
                                              expressions,
                                              support.selected_modes().size(),
                                              selector);
-      }),
-      {"ImmersX::imported_modal_data",
-       "representative_domain",
-       "coefficient_expressions",
-       "lift_parameters",
-       "input_field_selector"},
-      method_metadata(
+      }))
+      .input("representative_domain")
+      .input("coefficient_expressions")
+      .input("lift_parameters")
+      .input("input_field_selector")
+      .metadata(method_metadata(
         "Modal data",
         "Modal data",
         "Imported coefficients",
@@ -125,16 +128,16 @@ namespace ImmersX::Coral
         "data"));
     using ImportedInteractionFactory =
       std::function<Interaction(const Bulk &, const Geometry &, const Data &)>;
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::imported_lifted_multiplier",
       ImportedInteractionFactory(
         [](const Bulk &bulk, const Geometry &lift, const Data &data) {
           return std::make_shared<NativeInteraction>(bulk, *lift, data);
-        }),
-      {"ImmersX::imported_lifted_multiplier",
-       "bulk_field",
-       "modal_observable",
-       "modal_data"},
-      method_metadata(
+        }))
+      .input("bulk_field")
+      .input("modal_observable")
+      .input("modal_data")
+      .metadata(method_metadata(
         "Lifted multiplier interaction",
         "Lifted multiplier interaction",
         "Imported modal coefficients",
@@ -144,16 +147,16 @@ namespace ImmersX::Coral
 
     using MakeInteraction = std::function<
       Interaction(const Bulk &, const Geometry &, const Function &)>;
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::lifted_multiplier",
       MakeInteraction(
         [](const Bulk &bulk, const Geometry &lift, const Function &data) {
           return std::make_shared<NativeInteraction>(bulk, *lift, data.value);
-        }),
-      {"ImmersX::lifted_multiplier",
-       "bulk_field",
-       "modal_observable",
-       "modal_data"},
-      method_metadata(
+        }))
+      .input("bulk_field")
+      .input("modal_observable")
+      .input("modal_data")
+      .metadata(method_metadata(
         "Lifted multiplier interaction",
         "Lifted multiplier interaction",
         "Scalar modal constraint",
@@ -162,14 +165,17 @@ namespace ImmersX::Coral
         "create"));
     using AddInteraction = std::function<
       Modal(AdapterHandle &, const Interaction &, const std::string &)>;
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::add_lifted_multiplier",
       AddInteraction([](AdapterHandle     &adapter,
                         const Interaction &interaction,
                         const std::string &prefix) {
         return adapter->add(*interaction, prefix).fields().multiplier;
-      }),
-      {"ImmersX::add_lifted_multiplier", "adapter", "interaction", "prefix"},
-      method_metadata(
+      }))
+      .input("adapter")
+      .input("interaction")
+      .input("prefix")
+      .metadata(method_metadata(
         "Add lifted multiplier",
         "Add lifted multiplier",
         "Linear execution",
@@ -177,7 +183,8 @@ namespace ImmersX::Coral
         "LinearExecution",
         "add_interaction"));
     using Coefficient = std::function<Modal(const Modal &, unsigned int)>;
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::modal_output_field",
       Coefficient([](const Modal &field, unsigned int component) {
         AssertThrow(component < field.finite_element().n_components(),
                     dealii::ExcMessage("Invalid modal component."));
@@ -185,9 +192,10 @@ namespace ImmersX::Coral
           .field("lambda_" + std::to_string(component),
                  dealii::FEValuesExtractors::Scalar(component))
           .with_id(field.id());
-      }),
-      {"ImmersX::modal_output_field", "multiplier_field", "component"},
-      method_metadata(
+      }))
+      .input("multiplier_field")
+      .input("component")
+      .metadata(method_metadata(
         "Modal output coefficient field",
         "Modal output coefficient field",
         "Representative output",
@@ -200,25 +208,23 @@ namespace ImmersX::Coral
                                       const Geometry &,
                                       const Modal &,
                                       const std::string &)>;
-    coral::NodeObject::register_function(
-      Output([](const AdapterHandle &adapter,
-                const State         &state,
-                const Bulk          &bulk,
-                const Geometry      &geometry,
-                const Modal         &field,
-                const std::string   &filename) {
-        geometry->write_lifted_output(bulk,
-                                      adapter->field(state, field),
-                                      filename);
-      }),
-      {"ImmersX::write_modal_lift",
-       "adapter",
-       "state",
-       "bulk_field",
-       "modal_observable",
-       "multiplier_field",
-       "filename"},
-      method_metadata(
+    coral::register_function("ImmersX::write_modal_lift",
+                             Output([](const AdapterHandle &adapter,
+                                       const State         &state,
+                                       const Bulk          &bulk,
+                                       const Geometry      &geometry,
+                                       const Modal         &field,
+                                       const std::string   &filename) {
+                               geometry->write_lifted_output(
+                                 bulk, adapter->field(state, field), filename);
+                             }))
+      .input("adapter")
+      .input("state")
+      .input("bulk_field")
+      .input("modal_observable")
+      .input("multiplier_field")
+      .input("filename")
+      .metadata(method_metadata(
         "Write modal lift",
         "Write modal lift",
         "Distributed particles",

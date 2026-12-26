@@ -15,17 +15,14 @@ The three projects have separate roles:
 
 ## Build and install coral-cpp
 
-Use the strict Coral v1 SDK with explicit function IDs, ordinary result
-ports and the `validate` command. The executable and the plugin must share
-one core library because it owns the registry. Run the following commands
-outside the ImmersX checkout to install both build configurations from
-the revision tested in `.github/workflows/coral.yml`.
+Build coral-cpp from `main`, as both Debug and Release jobs do in
+`.github/workflows/coral.yml`. Rebuild the plugins against that installation.
+The executable and the plugins share the core library that owns the registry.
+Run these commands outside the ImmersX checkout.
 
 ```bash
-git clone https://github.com/2listic/coral-cpp.git
+git clone --branch main --recurse-submodules https://github.com/2listic/coral-cpp.git
 cd coral-cpp
-git checkout --detach c962b2b17e3b17c31c3a25f684eb05ada9d6182b
-git submodule update --init --recursive
 cmake -S . -B build -G "Ninja Multi-Config" \
   -DCMAKE_INSTALL_PREFIX="$HOME/.local/coral" \
   -DCORAL_BUILD_BACKEND_DEALII=OFF \

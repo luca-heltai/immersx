@@ -420,7 +420,7 @@ fine; sharing a CMake build directory is not.
 
 ### Coral and the coral-cpp backend
 
-Build the strict Coral v1 SDK before configuring ImmersX. It must support
+Build coral-cpp from `main` before configuring ImmersX. It must support
 explicit function IDs, ordinary result ports and native graph validation.
 Keep the executable and plugin on the same shared core. Clone coral-cpp
 alongside ImmersX so the checkout stays separate from ImmersX's `coral/`
@@ -428,9 +428,7 @@ plugin sources.
 
 ```bash
 cd /path/to/parent
-git clone https://github.com/2listic/coral-cpp.git coral-cpp
-git -C coral-cpp checkout --detach c962b2b17e3b17c31c3a25f684eb05ada9d6182b
-git -C coral-cpp submodule update --init --recursive
+git clone --branch main --recurse-submodules https://github.com/2listic/coral-cpp.git coral-cpp
 cmake -S coral-cpp -B coral-build -G Ninja \
   -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_INSTALL_PREFIX="$HOME/.local/coral" \
