@@ -1,0 +1,9 @@
+include @IMMERSX_BINARY_DIR@/tutorials/metric_flow_x_dynamic_biot/cut_cylinder.prm
+
+subsection Dynamic Biot
+  set Pore pressure boundary ids =
+end
+
+subsection MetricFlowX Biot coupling
+  set Wall hydraulic conductivity = 1e-8
+end

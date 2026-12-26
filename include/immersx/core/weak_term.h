@@ -4404,7 +4404,7 @@ namespace ImmersX
         const unsigned int n_source_dofs =
           source.space().finite_element().n_dofs_per_cell();
         dealii::DynamicSparsityPattern sparsity(
-          source.dof_handler().n_dofs(),
+          source.locally_owned_dofs().size(),
           target_field.locally_owned_dofs().size(),
           source.locally_relevant_dofs());
         std::vector<dealii::types::global_dof_index> source_indices(
@@ -4416,6 +4416,10 @@ namespace ImmersX
                 cell_iterator source_cell(*particle.get_surrounding_cell(),
                                           &source.dof_handler());
               source_cell->get_dof_indices(source_indices);
+              std::vector<dealii::types::global_dof_index> rows;
+              for (const auto native : source_indices)
+                if (source.has_execution_index(native))
+                  rows.push_back(source.execution_index(native));
               const auto &data = particle.get_properties();
               std::vector<dealii::types::global_dof_index> target_indices(
                 n_target_dofs);
@@ -4423,7 +4427,7 @@ namespace ImmersX
                 target_indices[i] =
                   static_cast<dealii::types::global_dof_index>(data[1 + i]);
               source.constraints().add_entries_local_to_global(
-                source_indices,
+                rows,
                 target_field.constraints(),
                 target_indices,
                 sparsity,
@@ -4459,6 +4463,10 @@ namespace ImmersX
                 cell_iterator source_cell(*particle.get_surrounding_cell(),
                                           &source.dof_handler());
               source_cell->get_dof_indices(source_indices);
+              std::vector<dealii::types::global_dof_index> rows;
+              for (const auto native : source_indices)
+                if (source.has_execution_index(native))
+                  rows.push_back(source.execution_index(native));
               const dealii::Quadrature<SourceField::spacedimension()>
                 quadrature(
                   std::vector<dealii::Point<SourceField::spacedimension()>>{
@@ -4477,17 +4485,20 @@ namespace ImmersX
                    ++component)
                 normal[component] = data[1 + 2 * n_target_dofs + component];
               const auto &view = source_values[source.extractor()];
-              dealii::FullMatrix<double> local(n_source_dofs, n_target_dofs);
+              dealii::FullMatrix<double> local(rows.size(), n_target_dofs);
+              unsigned int               row = 0;
               for (unsigned int i = 0; i < n_source_dofs; ++i)
-                for (unsigned int j = 0; j < n_target_dofs; ++j)
+                if (source.has_execution_index(source_indices[i]))
                   {
                     const auto trial = observable.operation()(view, i, 0);
-                    if constexpr (std::is_arithmetic_v<decltype(trial)>)
-                      local(i, j) =
-                        data[0] * data[1 + n_target_dofs + j] * trial;
-                    else
-                      local(i, j) = data[0] * data[1 + n_target_dofs + j] *
-                                    (trial * normal);
+                    for (unsigned int j = 0; j < n_target_dofs; ++j)
+                      if constexpr (std::is_arithmetic_v<decltype(trial)>)
+                        local(row, j) =
+                          data[0] * data[1 + n_target_dofs + j] * trial;
+                      else
+                        local(row, j) = data[0] * data[1 + n_target_dofs + j] *
+                                        (trial * normal);
+                    ++row;
                   }
               for (unsigned int j = 0; j < n_target_dofs; ++j)
                 target_indices[j] =
@@ -4496,12 +4507,11 @@ namespace ImmersX
                 {
                   dealii::FullMatrix<double> transposed;
                   transposed.copy_transposed(local);
-                  (*affine_data)
-                    ->add(transposed, source_indices, target_indices);
+                  (*affine_data)->add(transposed, rows, target_indices);
                 }
               source.constraints().distribute_local_to_global(
                 local,
-                source_indices,
+                rows,
                 target_field.constraints(),
                 target_indices,
                 *result.matrix);
@@ -5404,7 +5414,7 @@ namespace ImmersX
     /**
      * Add a linear multiplier row and its transpose on a distinct reaction
      * Field. Source and reaction must share the identical Space and component
-     * mask, without execution reindexing. Source affine offsets are retained;
+     * mask and coefficient map. Source affine offsets are retained;
      * the reaction uses the shared Space's homogeneous test constraints.
      * Geometry may be cached; candidate values are always current.
      */
@@ -5422,11 +5432,19 @@ namespace ImmersX
       static_assert(
         std::is_same_v<std::decay_t<decltype(source)>, ReactionField>,
         "Source and reaction must have the same Field type.");
-      const bool compatible =
+      bool compatible =
         &source.space() == &reaction_field.space() &&
         source.component_mask() == reaction_field.component_mask() &&
-        !source.is_reindexed() && !reaction_field.is_reindexed() &&
+        source.locally_owned_dofs() == reaction_field.locally_owned_dofs() &&
+        source.locally_relevant_dofs() ==
+          reaction_field.locally_relevant_dofs() &&
         &source.constraints() == &reaction_field.constraints();
+      if (compatible &&
+          (source.is_reindexed() || reaction_field.is_reindexed()))
+        for (const auto native : source.space().locally_relevant_dofs())
+          if (source.execution_index(native) !=
+              reaction_field.execution_index(native))
+            compatible = false;
       AssertThrow(
         dealii::Utilities::MPI::min(static_cast<unsigned int>(compatible),
                                     source.space().mpi_communicator()) != 0,

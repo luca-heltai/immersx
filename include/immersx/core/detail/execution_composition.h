@@ -2393,6 +2393,117 @@ namespace ImmersX::detail
       return op;
     }
 
+    /** Apply a saddle-point factorization using a registered group inverse
+     * for the primal fields. The multiplier Schur action includes all
+     * couplings between the primal groups and the multiplier.
+     */
+    Operator
+    group_schur_preconditioner(const FieldId      multiplier,
+                               const Snapshot    &snapshot,
+                               const double       weight,
+                               const unsigned int maximum_iterations,
+                               const double       tolerance,
+                               const unsigned int materialization_limit) const
+    {
+      const auto  primal           = group_preconditioner(snapshot, weight);
+      const auto  multiplier_block = field_layout_.block(multiplier);
+      const auto &context          = snapshot.context;
+      const auto &model            = snapshot.linearization;
+      using Coupling               = std::pair<unsigned int, LocalOperator>;
+      std::vector<Coupling> from_multiplier, to_multiplier;
+      for (unsigned int i = 0; i < n_fields(); ++i)
+        if (i != multiplier_block)
+          {
+            const auto field = field_layout_.field(i);
+            if (model.has_state_operator(field, multiplier) ||
+                model.has_derivative_operator(field, multiplier))
+              from_multiplier.emplace_back(i,
+                                           linearized_operator(field,
+                                                               multiplier,
+                                                               context,
+                                                               weight,
+                                                               &model));
+            if (model.has_state_operator(multiplier, field) ||
+                model.has_derivative_operator(multiplier, field))
+              to_multiplier.emplace_back(i,
+                                         linearized_operator(multiplier,
+                                                             field,
+                                                             context,
+                                                             weight,
+                                                             &model));
+          }
+      const auto diagonal =
+        linearized_operator(multiplier, multiplier, context, weight, &model);
+      const auto    metric = multiplier_preconditioner(multiplier,
+                                                    snapshot.state_storage,
+                                                    context,
+                                                    &model);
+      LocalOperator schur;
+      schur.reinit_domain_vector = diagonal.reinit_domain_vector;
+      schur.reinit_range_vector  = diagonal.reinit_range_vector;
+      schur.vmult = [primal, from_multiplier, to_multiplier, diagonal](
+                      FieldVectorType &dst, const FieldVectorType &src) {
+        GlobalVectorType rhs, solution;
+        primal.reinit_range_vector(rhs, false);
+        primal.reinit_domain_vector(solution, false);
+        for (const auto &[i, op] : from_multiplier)
+          op.vmult(rhs.block(i), src);
+        primal.vmult(solution, rhs);
+        diagonal.vmult(dst, src);
+        dst *= -1.;
+        for (const auto &[i, op] : to_multiplier)
+          op.vmult_add(dst, solution.block(i));
+      };
+      schur.vmult_add = [apply = schur.vmult](FieldVectorType       &dst,
+                                              const FieldVectorType &src) {
+        FieldVectorType result;
+        result.reinit(dst, true);
+        apply(result, src);
+        dst += result;
+      };
+      const auto solve_multiplier = make_schur_solver(schur,
+                                                      metric,
+                                                      maximum_iterations,
+                                                      tolerance,
+                                                      materialization_limit,
+                                                      false);
+
+      Operator result;
+      result.reinit_domain_vector = primal.reinit_domain_vector;
+      result.reinit_range_vector  = primal.reinit_range_vector;
+      result.vmult                = [primal,
+                      from_multiplier,
+                      to_multiplier,
+                      multiplier_block,
+                      solve_multiplier](GlobalVectorType       &dst,
+                                        const GlobalVectorType &src) {
+        primal.vmult(dst, src);
+        auto rhs = src.block(multiplier_block);
+        rhs *= -1.;
+        for (const auto &[i, op] : to_multiplier)
+          op.vmult_add(rhs, dst.block(i));
+        FieldVectorType lambda;
+        solve_multiplier(lambda, rhs, false);
+        auto corrected = src;
+        for (const auto &[i, op] : from_multiplier)
+          {
+            FieldVectorType value;
+            op.reinit_range_vector(value, true);
+            op.vmult(value, lambda);
+            corrected.block(i) -= value;
+          }
+        primal.vmult(dst, corrected);
+        dst.block(multiplier_block) = lambda;
+      };
+      result.vmult_add = [apply = result.vmult](GlobalVectorType       &dst,
+                                                const GlobalVectorType &src) {
+        auto image = src;
+        apply(image, src);
+        dst += image;
+      };
+      return result;
+    }
+
     /** Pack execution blocks into the concatenated field ordering. */
     FieldVectorType
     pack(const GlobalVectorType &global) const

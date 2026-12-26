@@ -22,11 +22,35 @@ namespace ImmersX
 {
   namespace detail
   {
+    struct LinearizedRadiusChange
+    {
+      double
+      evaluate(double reference_radius, double area) const
+      {
+        const double circumference =
+          2. * dealii::numbers::PI * reference_radius;
+        return (.5 * reference_radius * circumference - area) / circumference;
+      }
+
+      double
+      linearize(double reference_radius,
+                double area,
+                double delta_radius,
+                double delta_area) const
+      {
+        const double circumference =
+          2. * dealii::numbers::PI * reference_radius;
+        return (.5 + area / (circumference * reference_radius)) * delta_radius -
+               delta_area / circumference;
+      }
+    };
+
     /** Register the multiplier and the radial wall rows
      * B^T u - P_h(A) = 0 on the overlap and lambda = 0 outside it.
      * The area expression is either the live flow area or frozen data.
      */
-    template <typename Builder,
+    template <bool linearize_area = false,
+              typename Builder,
               typename Displacement,
               typename Area,
               typename Multiplier,
@@ -49,13 +73,19 @@ namespace ImmersX
                                 const Reaction             &reaction_field,
                                 const std::vector<FieldId> &primal_ids)
     {
-      const auto id          = builder.algebraic_field(lambda.name(),
+      const auto id                  = builder.algebraic_field(lambda.name(),
                                               lambda.locally_owned_dofs(),
                                               lambda.locally_relevant_dofs());
-      const auto multiplier  = lambda.with_id(id);
-      const auto lambda_wall = reference_wall.with_id(id);
+      const auto multiplier          = lambda.with_id(id);
+      const auto lambda_wall         = reference_wall.with_id(id);
+      const auto inward_displacement = [&]() {
+        if constexpr (linearize_area)
+          return transform(radius, area, LinearizedRadiusChange{});
+        else
+          return radius - sqrt(area / dealii::numbers::PI);
+      }();
       const auto negative_wall_displacement =
-        lift(radius - sqrt(area / dealii::numbers::PI), wall_lift, radius);
+        lift(inward_displacement, wall_lift, radius);
 
       weak_term(value(displacement), test(lambda_wall))
         .on(supports.overlap)
@@ -82,9 +112,12 @@ namespace ImmersX
   /** Couple native flow radius to lifted displacement with radial traction.
    * The reaction field selects the solid equilibrium row: displacement for
    * statics, velocity for the first-order elastodynamics formulation.
-   * Geometry, reference fields and the native flow must outlive the adapter.
+   * With linearize_area, the wall motion uses the variation of area on the
+   * reference circumference. Geometry, reference fields and the native flow
+   * must outlive the adapter.
    */
-  template <typename Flow,
+  template <bool linearize_area = false,
+            typename Flow,
             typename Displacement,
             typename FlowFields,
             typename Multiplier,
@@ -113,17 +146,18 @@ namespace ImmersX
       lift(value(lambda), wall_lift, reference_radius);
     return [=, &flow_problem, &wall_lift](auto &builder) {
       const auto id =
-        detail::add_metric_flow_x_wall_rows(builder,
-                                            displacement,
-                                            value(flow_fields.area),
-                                            lambda,
-                                            reference_wall,
-                                            wall_lift,
-                                            reference_radius,
-                                            supports,
-                                            multiplier_metric,
-                                            reaction_field,
-                                            primal_ids);
+        detail::add_metric_flow_x_wall_rows<linearize_area>(builder,
+                                                            displacement,
+                                                            value(
+                                                              flow_fields.area),
+                                                            lambda,
+                                                            reference_wall,
+                                                            wall_lift,
+                                                            reference_radius,
+                                                            supports,
+                                                            multiplier_metric,
+                                                            reaction_field,
+                                                            primal_ids);
       const auto multiplier = lambda.with_id(id);
 
       if (pressure_feedback)

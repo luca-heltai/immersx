@@ -359,7 +359,7 @@ configure_file(
 
 if(NOT IMMERSX_WITH_METRIC_FLOW_X OR NOT DEAL_II_WITH_SUNDIALS)
   list(FILTER _main_files EXCLUDE REGEX
-       "app_metric_flow_x(_elastodynamics|_elastostatic|_elastostatic_replay)?\\.cc$")
+       "app_metric_flow_x(_dynamic_biot|_elastodynamics|_elastostatic|_elastostatic_replay)?\\.cc$")
 endif()
 
 IF(${ENABLE_COUPLED_PROBLEMS})
@@ -734,6 +734,7 @@ include(cmake/mfx_modal_tests.cmake)
 include(cmake/lifted_elasticity_tests.cmake)
 include(cmake/static_biot_tests.cmake)
 include(cmake/theta_method_tests.cmake)
+include(cmake/metric_flow_x_dynamic_biot_tests.cmake)
 include(cmake/vascular_network_tests.cmake)
 include(cmake/liver_vascular_tests.cmake)
 include(cmake/harmonic_fiber_tests.cmake)

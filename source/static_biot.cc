@@ -493,6 +493,13 @@ namespace ImmersX
     const auto pore_offset = total_offset + block_sizes[dynamic ? 2 : 1];
     if (parameters.fix_pore_pressure && relevant.is_element(pore_offset))
       result.constrain_dof_to_zero(pore_offset);
+    for (const auto i : inactive_dofs)
+      {
+        if (!result.is_constrained(i))
+          result.constrain_dof_to_zero(i);
+        else
+          result.set_inhomogeneity(i, 0.);
+      }
     result.close();
   }
   template <int dim>

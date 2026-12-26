@@ -1,0 +1,7 @@
+include @IMMERSX_BINARY_DIR@/tutorials/metric_flow_x_dynamic_biot/resolved_cylinder.prm
+
+subsection Resolved lumen
+  set Proximal resistance = 0
+  set Distal resistance = 0
+  set Capacitance = 0
+end

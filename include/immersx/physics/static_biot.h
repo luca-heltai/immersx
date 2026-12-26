@@ -210,6 +210,7 @@ namespace ImmersX
     std::vector<IndexSet>            owned_blocks, relevant_blocks;
     std::vector<types::global_dof_index> block_sizes;
     AffineConstraints<double>            constraints;
+    IndexSet                             inactive_dofs;
     VectorType                           state, ghosted_state;
 
     double             current_time = 0.;

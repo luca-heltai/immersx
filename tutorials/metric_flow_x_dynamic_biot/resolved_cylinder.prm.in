@@ -1,0 +1,28 @@
+include @IMMERSX_BINARY_DIR@/tutorials/metric_flow_x_dynamic_biot/immersed_cylinder.prm
+
+subsection Dynamic Biot
+  set Dirichlet boundary ids = 1, 2, 3
+  set Pore pressure boundary ids =
+  set Output directory = @TEST_OUTPUT_DIR@/metric-flow-x-dynamic-biot/resolved/tissue
+  subsection Domain
+    set Grid generator = cylinder_shell
+    set Grid generator arguments = 0.24137:0.01:0.05:12:4:true
+  end
+end
+
+subsection MetricFlowX Biot coupling
+  set Tissue domain = resolved_lumen
+end
+
+subsection Resolved lumen
+  set Length = 0.24137
+  set Radius = 0.01
+  set Axial cells = 4
+  set Lumen boundary id = 0
+  set Proximal resistance = 30000000
+  set Distal resistance = 100000000
+  set Capacitance = 1e-10
+  subsection Inlet discharge
+    set Function expression = 5e-8*(1-cos(314.1592653589793*t))
+  end
+end

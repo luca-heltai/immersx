@@ -18,6 +18,7 @@
 
 #include <immersx/compatibility/reference_cell.h>
 #include <immersx/coupling/reference_cross_section.h>
+#include <immersx/coupling/reference_frame.h>
 
 #include <algorithm>
 #include <cmath>
@@ -177,6 +178,11 @@ namespace ImmersX
     std::string  representative_quadrature_type = "gauss";
     unsigned int representative_n_q_points      = 0;
     unsigned int representative_n_repetitions   = 1;
+
+    /** Equally spaced quadrature points on a reference vessel circumference.
+     * Zero uses the configured cross-section quadrature.
+     */
+    unsigned int circumference_points = 0;
 
     ReferenceCrossSectionParameters<cross_section_dim, spacedim, n_components>
       section;
@@ -418,12 +424,17 @@ namespace ImmersX
     double
     section_measure(const double scale = 1.) const
     {
+      if (parameters_.circumference_points != 0)
+        return 2. * dealii::numbers::PI * scale;
       return section_->measure(scale);
     }
 
     const std::vector<unsigned int> &
     selected_modes() const
     {
+      static const std::vector<unsigned int> radial_mode{0};
+      if (parameters_.circumference_points != 0)
+        return radial_mode;
       return parameters_.section.selected_coefficients;
     }
 
@@ -442,6 +453,40 @@ namespace ImmersX
               const unsigned int                 representative_qpoint,
               const std::vector<double> &representative_basis = {}) const
     {
+      if constexpr (reduced_dim == 1 && surface_dim == 2 && spacedim == 3 &&
+                    n_components == 3)
+        if (const auto count = parameters_.circumference_points; count != 0)
+          {
+            AssertThrow(
+              count >= 3,
+              dealii::ExcMessage(
+                "Circumference quadrature requires at least three points."));
+            const auto rotation =
+              detail::reference_to_physical_rotation(tangent);
+            std::vector<Point> result(count);
+            for (unsigned int q = 0; q < count; ++q)
+              {
+                const double angle =
+                  2. * dealii::numbers::PI * (q + .5) / count;
+                dealii::Tensor<1, 3> radial;
+                radial[0]                  = std::cos(angle);
+                radial[1]                  = std::sin(angle);
+                const auto normal          = rotation * radial;
+                auto      &point           = result[q];
+                point.point                = origin + thickness * normal;
+                point.representative_point = origin;
+                point.weight =
+                  representative_weight * section_measure(thickness) / count;
+                point.representative_qpoint = representative_qpoint;
+                point.section_qpoint        = q;
+                point.selected_modes        = {0};
+                point.mode_values           = {normal[0], normal[1], normal[2]};
+                for (const double value : point.mode_values)
+                  for (const double basis : representative_basis)
+                    point.tensor_product_basis_values.push_back(value * basis);
+              }
+            return result;
+          }
       return detail::transform_representative_point<surface_dim, spacedim>(
         *section_,
         parameters_.section.selected_coefficients,

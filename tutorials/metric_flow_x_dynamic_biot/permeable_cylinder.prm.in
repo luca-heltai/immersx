@@ -1,0 +1,13 @@
+include @IMMERSX_BINARY_DIR@/tutorials/metric_flow_x_dynamic_biot/immersed_cylinder.prm
+
+subsection Dynamic Biot
+  set Pore pressure boundary ids =
+  set Output directory = @TEST_OUTPUT_DIR@/metric-flow-x-dynamic-biot/permeable/tissue
+end
+subsection MetricFlowSystem<1, 3>
+  set Output directory = @TEST_OUTPUT_DIR@/metric-flow-x-dynamic-biot/permeable/flow
+end
+subsection MetricFlowX Biot coupling
+  set Wall hydraulic conductivity = 1e-8
+  set Oncotic pressure difference = 0
+end

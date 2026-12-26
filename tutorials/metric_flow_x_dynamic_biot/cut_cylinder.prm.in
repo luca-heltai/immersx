@@ -1,0 +1,16 @@
+include @IMMERSX_BINARY_DIR@/tutorials/metric_flow_x_dynamic_biot/immersed_cylinder.prm
+
+subsection Dynamic Biot
+  set Output directory = @TEST_OUTPUT_DIR@/metric-flow-x-dynamic-biot/cut/tissue
+  subsection Domain
+    set Grid generator = subdivided_hyper_rectangle
+    set Grid generator arguments = 2, 3, 3: -0.120685, -0.05, -0.05: 0.120685, 0.05, 0.05: false
+  end
+end
+subsection MetricFlowSystem<1, 3>
+  set Output directory = @TEST_OUTPUT_DIR@/metric-flow-x-dynamic-biot/cut/flow
+end
+subsection MetricFlowX Biot coupling
+  set Tissue domain = exclude_lumen
+  set Ghost penalty = 0.05
+end

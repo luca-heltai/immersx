@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+find_package(deal.II 9.7 REQUIRED)
+deal_ii_initialize_cached_variables()
+project(biot_cut_comparison CXX)
+add_executable(biot_cut_comparison biot_cut_comparison.cc)
+deal_ii_setup_target(biot_cut_comparison)

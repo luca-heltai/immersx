@@ -31,6 +31,7 @@
 #include <iomanip>
 #include <iostream>
 
+#include "biot_cut_cylinder.h"
 #include "biot_functions.h"
 
 
@@ -40,14 +41,199 @@ namespace ImmersX
 
   template <int dim>
   void
+  DynamicBiotProblem<dim>::exclude_cylinder(const Point<dim> &axis,
+                                            const double      radius,
+                                            const double      penalty)
+  {
+    AssertThrow(
+      dim == 3 && !fe && std::isfinite(radius) && radius > 0. &&
+        std::isfinite(penalty) && penalty > 0.,
+      ExcMessage(
+        "Configure a positive radius and ghost penalty before initializing a 3D Biot problem."));
+    lumen = ExcludedCylinder{axis, radius, penalty, {}};
+  }
+
+  template <int dim>
+  void
+  DynamicBiotProblem<dim>::setup_excluded_cylinder()
+  {
+    if constexpr (dim == 3)
+      if (lumen)
+        {
+          AssertThrow(
+            !Utilities::MPI::max(
+              static_cast<unsigned int>(
+                dofs.get_triangulation().has_hanging_nodes()),
+              communicator) &&
+              parameters.fe_degree == 2,
+            ExcMessage(
+              "Cylindrical exclusion currently requires uniform Q2/Q1 cells."));
+          AssertThrow(
+            parameters.traction_ids.empty() && parameters.flux_ids.empty() &&
+              parameters.robin_ids.empty(),
+            ExcMessage(
+              "Cut end faces currently support homogeneous natural data or strong data."));
+          lumen->quadratures.clear();
+          const auto order =
+            parameters.quadrature_order == 0 ? 6u : parameters.quadrature_order;
+          ImmersXLA::MPI::Vector               support(owned, communicator);
+          std::vector<types::global_dof_index> indices(fe->n_dofs_per_cell());
+          const std::vector<double>            ones(indices.size(), 1.);
+          for (const auto &cell : dofs.active_cell_iterators())
+            if (!cell->is_artificial())
+              {
+                auto rule =
+                  cut_cylinder_volume(cell, lumen->axis, lumen->radius, order);
+                const bool active = !rule || rule->size() != 0;
+                if (rule)
+                  lumen->quadratures.emplace(cell->id(), std::move(*rule));
+                if (active && cell->is_locally_owned())
+                  {
+                    cell->get_dof_indices(indices);
+                    support.add(indices, ones);
+                  }
+              }
+          support.compress(VectorOperation::add);
+          ImmersXLA::MPI::Vector ghost_support(owned, relevant, communicator);
+          ghost_support       = support;
+          Base::inactive_dofs = IndexSet(dofs.n_dofs());
+          for (const auto i : relevant)
+            if (static_cast<const ImmersXLA::MPI::Vector &>(ghost_support)[i] ==
+                0.)
+              Base::inactive_dofs.add_index(i);
+          Base::inactive_dofs.compress();
+          update_constraints();
+        }
+  }
+
+  template <int dim>
+  const Quadrature<dim> *
+  DynamicBiotProblem<dim>::tissue_quadrature(
+    const typename DoFHandler<dim>::active_cell_iterator &cell) const
+  {
+    if (!lumen)
+      return nullptr;
+    const auto entry = lumen->quadratures.find(cell->id());
+    return entry == lumen->quadratures.end() ? nullptr : &entry->second;
+  }
+
+  template <int dim>
+  bool
+  DynamicBiotProblem<dim>::ghost_penalty_face(
+    const typename DoFHandler<dim>::active_cell_iterator &cell,
+    const unsigned int                                    face) const
+  {
+    if (!lumen || cell->at_boundary(face) ||
+        cell->neighbor(face)->is_artificial() ||
+        cell->neighbor(face)->id() < cell->id())
+      return false;
+    const auto *here  = tissue_quadrature(cell);
+    const auto *there = tissue_quadrature(cell->neighbor(face));
+    return (here || there) && (!here || here->size() != 0) &&
+           (!there || there->size() != 0);
+  }
+
+  template <int dim>
+  void
+  DynamicBiotProblem<dim>::visit_ghost_penalty(const GhostEntry &entry) const
+  {
+    if (!lumen)
+      return;
+    FEInterfaceValues<dim> interface(mapping(),
+                                     *fe,
+                                     *face_quadrature,
+                                     update_gradients | update_hessians |
+                                       update_normal_vectors |
+                                       update_JxW_values);
+    for (const auto &cell : dofs.active_cell_iterators())
+      if (cell->is_locally_owned())
+        for (const auto f : cell->face_indices())
+          if (ghost_penalty_face(cell, f))
+            {
+              const auto other = cell->neighbor(f);
+              interface.reinit(cell,
+                               f,
+                               numbers::invalid_unsigned_int,
+                               other,
+                               cell->neighbor_of_neighbor(f),
+                               numbers::invalid_unsigned_int);
+              const auto   indices = interface.get_interface_dof_indices();
+              const auto  &left    = parameters.material(cell->material_id());
+              const auto  &right   = parameters.material(other->material_id());
+              const double h = std::min(cell->diameter(), other->diameter()) /
+                               std::sqrt(static_cast<double>(dim));
+              const double shear = left.shear_modulus + right.shear_modulus;
+              const double viscous =
+                left.shear_viscosity + right.shear_viscosity;
+              const double density = .5 * (left.density + right.density);
+              const double compliance =
+                .5 * (left.bulk_compliance + right.bulk_compliance) +
+                1. / shear;
+              const double storage = .5 * (left.storage + right.storage);
+              const double mobility =
+                .5 *
+                (std::max(left.axial_mobility, left.transverse_mobility) +
+                 std::max(right.axial_mobility, right.transverse_mobility));
+              FullMatrix<double> stiffness(indices.size(), indices.size());
+              FullMatrix<double> mass(indices.size(), indices.size());
+              for (const auto q : interface.quadrature_point_indices())
+                {
+                  const NormalDerivativeJumps<dim> jump(interface, q);
+                  const double factor = lumen->penalty * h * interface.JxW(q);
+                  for (unsigned int i = 0; i < indices.size(); ++i)
+                    for (unsigned int j = 0; j < indices.size(); ++j)
+                      {
+                        const auto row = jump.components[i],
+                                   col = jump.components[j];
+                        const double g =
+                          factor * (jump.first[i] * jump.first[j] +
+                                    h * h * jump.second[i] * jump.second[j]);
+                        if (row >= dim && row < 2 * dim && col + dim == row)
+                          stiffness(i, j) += shear * g;
+                        else if (row >= dim && row < 2 * dim && col == row)
+                          {
+                            stiffness(i, j) += viscous * g;
+                            mass(i, j) += density * h * h * g;
+                          }
+                        else if (row == 2 * dim && col == row)
+                          stiffness(i, j) -= compliance * h * h * g;
+                        else if (row == 2 * dim + 1 && col == row)
+                          {
+                            stiffness(i, j) += mobility * g;
+                            mass(i, j) += storage * h * h * g;
+                          }
+                      }
+                }
+              for (unsigned int i = 0; i < indices.size(); ++i)
+                for (unsigned int j = 0; j < indices.size(); ++j)
+                  if (stiffness(i, j) != 0. || mass(i, j) != 0.)
+                    entry(indices[i], indices[j], stiffness(i, j), mass(i, j));
+            }
+  }
+
+  template <int dim>
+  void
   DynamicBiotProblem<dim>::initialize()
   {
     check_boundaries();
     domain->make_grid();
     dofs.reinit(domain->triangulation());
     setup();
+    setup_excluded_cylinder();
     initialize_state();
     initialize_consistent();
+  }
+
+  template <int dim>
+  void
+  DynamicBiotProblem<dim>::accept_state(const VectorType &solution,
+                                        const VectorType &rate,
+                                        const double      time)
+  {
+    state         = solution;
+    rates         = rate;
+    current_time  = time;
+    ghosted_state = state;
   }
 
   template <int dim>
@@ -88,6 +274,10 @@ namespace ImmersX
               }
           BlockDynamicSparsityPattern pattern(relevant_blocks);
           DoFTools::make_sparsity_pattern(dofs, coupling, pattern);
+          visit_ghost_penalty([&](auto row, auto col, double a, double m) {
+            if ((mass ? m : a) != 0.)
+              pattern.add(row, col);
+          });
           SparsityTools::distribute_sparsity_pattern(pattern,
                                                      owned,
                                                      communicator,
@@ -124,11 +314,11 @@ namespace ImmersX
                       i;
       }
     system.load = 0.;
-    FEValues<dim>      values(mapping(),
-                         *fe,
-                         *quadrature,
-                         update_values | update_gradients |
-                           update_quadrature_points | update_JxW_values);
+    FEValues<dim>      full_values(mapping(),
+                              *fe,
+                              *quadrature,
+                              update_values | update_gradients |
+                                update_quadrature_points | update_JxW_values);
     FEFaceValues<dim>  faces(mapping(),
                             *fe,
                             *face_quadrature,
@@ -147,6 +337,17 @@ namespace ImmersX
     for (const auto &cell : dofs.active_cell_iterators())
       if (cell->is_locally_owned())
         {
+          const auto *cut_rule = tissue_quadrature(cell);
+          if (cut_rule && cut_rule->size() == 0)
+            continue;
+          std::optional<FEValues<dim>> cut_values;
+          if (cut_rule)
+            cut_values.emplace(mapping(),
+                               *fe,
+                               *cut_rule,
+                               update_values | update_gradients |
+                                 update_quadrature_points | update_JxW_values);
+          auto &values = cut_values ? *cut_values : full_values;
           cell->get_dof_indices(indices);
           values.reinit(cell);
           const auto                id       = cell->material_id();
@@ -251,6 +452,17 @@ namespace ImmersX
                   }
             }
         }
+    if (rebuild)
+      visit_ghost_penalty([&](auto row, auto col, double a, double m) {
+        const auto test = row >= nu && row < 2 * nu ? row - nu : row;
+        if (!enforce || !boundary.is_constrained(test))
+          {
+            if (a != 0.)
+              system.state->add(row, col, a);
+            if (m != 0.)
+              system.rate->add(row, col, m);
+          }
+      });
     robin_detail::assert_valid_boundary_data(invalid_robin, communicator);
     if (rebuild)
       for (const auto i : owned_blocks[0])
@@ -322,16 +534,42 @@ namespace ImmersX
                            DoFTools::none;
     DoFTools::make_sparsity_pattern(
       problem.dofs, coupling, pattern, problem.constraints, false);
+    const auto nu             = problem.block_sizes[0];
+    const auto ghost_diagonal = [&](const auto &add) {
+      problem.visit_ghost_penalty([&](auto row, auto col, double a, double m) {
+        double value;
+        if (row >= nu && row < 2 * nu)
+          {
+            row -= nu;
+            if (col >= nu && col < 2 * nu)
+              {
+                col -= nu;
+                value = weight * (a + weight * m);
+              }
+            else
+              value = a;
+          }
+        else if (row < 2 * nu + problem.block_sizes[2])
+          value = -a;
+        else
+          value = a + weight * m;
+        if (value != 0. && !problem.constraints.is_constrained(row) &&
+            !problem.constraints.is_constrained(col))
+          add(row, col, value);
+      });
+    };
+    ghost_diagonal([&](auto row, auto col, double) { pattern.add(row, col); });
     SparsityTools::distribute_sparsity_pattern(pattern,
                                                problem.owned,
                                                problem.communicator,
                                                problem.relevant);
     data->diagonal.reinit(problem.owned_blocks, pattern, problem.communicator);
 
-    FEValues<dim>                        values(problem.mapping(),
-                         *problem.fe,
-                         *problem.quadrature,
-                         update_values | update_gradients | update_JxW_values);
+    FEValues<dim>                        full_values(problem.mapping(),
+                              *problem.fe,
+                              *problem.quadrature,
+                              update_values | update_gradients |
+                                update_JxW_values);
     FEFaceValues<dim>                    faces(problem.mapping(),
                             *problem.fe,
                             *problem.face_quadrature,
@@ -361,6 +599,17 @@ namespace ImmersX
     for (const auto &cell : problem.dofs.active_cell_iterators())
       if (cell->is_locally_owned())
         {
+          const auto *cut_rule = problem.tissue_quadrature(cell);
+          if (cut_rule && cut_rule->size() == 0)
+            continue;
+          std::optional<FEValues<dim>> cut_values;
+          if (cut_rule)
+            cut_values.emplace(problem.mapping(),
+                               *problem.fe,
+                               *cut_rule,
+                               update_values | update_gradients |
+                                 update_JxW_values);
+          auto &values = cut_values ? *cut_values : full_values;
           values.reinit(cell);
           cell->get_dof_indices(indices);
           local          = 0.;
@@ -421,6 +670,13 @@ namespace ImmersX
                                                          indices,
                                                          data->diagonal);
         }
+    ghost_diagonal([&](auto row, auto col, double value) {
+      data->diagonal.add(row, col, value);
+    });
+    if (problem.lumen)
+      for (const auto i : problem.inactive_dofs)
+        if (problem.owned.is_element(i) && !(i >= nu && i < 2 * nu))
+          data->diagonal.add(i, i, 1.);
     robin_detail::assert_valid_boundary_data(invalid, problem.communicator);
     data->diagonal.compress(VectorOperation::add);
     typename AMG::AdditionalData elastic_data, pressure_data;
@@ -877,10 +1133,7 @@ namespace ImmersX
                                        parameters.krylov_basis_size));
             if (parameters.write_balances)
               write_balance(balances, raw, time, adapter.theta(), y, rate);
-            state         = y;
-            rates         = rate;
-            current_time  = time;
-            ghosted_state = state;
+            accept_state(y, rate, time);
             write_step(n);
           }
         return iterations;

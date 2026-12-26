@@ -3112,8 +3112,18 @@ namespace ImmersX
           else if (block_preconditioner_ == BlockPreconditioner::automatic &&
                    composition_.has_group_preconditioner())
             {
+              const auto &saddles     = composition_.saddle_points();
+              const auto &controls    = ida_parameters_.linear_solver_controls;
               current_preconditioner_ = keep_snapshot(
-                composition_.group_preconditioner(*snapshot, alpha));
+                include_schur_primal_coupling_ && saddles.size() == 1 ?
+                  composition_.group_schur_preconditioner(
+                    saddles.front().multiplier,
+                    *snapshot,
+                    alpha,
+                    controls.schur_maximum_iterations,
+                    controls.schur_relative_tolerance,
+                    schur_materialization_limit_) :
+                  composition_.group_preconditioner(*snapshot, alpha));
               current_solver_is_flexible_ = true;
             }
           else if (block_preconditioner_ == BlockPreconditioner::block_diagonal)
