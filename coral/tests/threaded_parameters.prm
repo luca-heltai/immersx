@@ -1,0 +1,7 @@
+subsection Poisson
+  set Output name = bulk_field
+end
+
+subsection Embedded Poisson
+  set Output name = embedded_field
+end

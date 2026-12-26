@@ -191,6 +191,30 @@ directory. Therefore the example command is run from the directory containing
 the installed graph and parameter file. Output remains controlled by the
 parameter file.
 
+The parameter registry and its current subsection are shared by all
+`dealii::ParameterAcceptor` instances in a process. Two independent
+constructors can therefore interfere even when the file names or section
+names differ. The plugin gives each constructor and each initialization
+operation the same named mutex.
+
+```cpp
+coral::register_constructor<Parameters, const std::string &>(type_name)
+  .input("subsection")
+  .mutex(parameter_acceptor_mutex);
+```
+
+Use `register_parameter_type` for new parameter types. For a node that
+constructs acceptors internally or calls initialization itself, add
+`.mutex(parameter_acceptor_mutex)` to its registration. This also covers
+the constructors that load a file directly for coupled Poisson–elasticity,
+reduced Poisson, IDA elastodynamics and fiber reinforcement.
+
+Connect all required parameter objects to the same initialization node.
+The edges ensure construction precedes parsing. The mutex only prevents
+overlapping calls in one process. It cannot order MPI collectives, isolate
+different parameter sets, or coordinate files shared by separate jobs.
+Keep distinct working directories for concurrent runs.
+
 If an `Initialize parameters` node refers to a parameter file that does not
 exist, the plugin creates its parent directories, declares all connected
 `ParameterAcceptor` objects, and writes a documented `ParameterHandler` file
@@ -488,7 +512,10 @@ ctest --test-dir build-coral -R 'ImmersX.Coral.Graph' \
   --output-on-failure
 ```
 
-CTest validates the three editor examples directly. The numerical tests use
+CTest validates the three editor examples directly. The
+`ThreadedParameters2D` test uses four Coral workers in one process to
+construct two Poisson parameter objects, read a single file and check both
+output names in `threaded_parameters_used.prm`. The numerical tests use
 one Coral worker and one deal.II thread per rank. They check the Graphviz
 files and the configured native output
 for Poisson, static elasticity, elastodynamics, both coupled workflows, fiber

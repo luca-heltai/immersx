@@ -84,9 +84,12 @@ if(DEFINED INPUT_FILES)
   endforeach()
 endif()
 
-# Keep both schedulers serial, including workflows without plugin.MPI.
+# Only the parameter registration regression requests parallel Coral tasks.
+if(NOT DEFINED CORAL_WORKERS)
+  set(CORAL_WORKERS 1)
+endif()
 set(_environment
-  "THREADS=1"
+  "THREADS=${CORAL_WORKERS}"
   "DEAL_II_NUM_THREADS=1"
   "DYLD_LIBRARY_PATH=${CORAL_LIBRARY_DIRECTORY}"
   "LD_LIBRARY_PATH=${CORAL_LIBRARY_DIRECTORY}")
