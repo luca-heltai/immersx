@@ -12,6 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Both configurations use the SDK that defines the plugin's native graph format.
+  CORAL_CPP_REVISION: c962b2b17e3b17c31c3a25f684eb05ada9d6182b
   # Use the same directory in ccache-action and the ImmersX launcher.
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_BASEDIR: ${{ github.workspace }}
@@ -47,7 +49,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: 2listic/coral-cpp
-          ref: main
+          ref: ${{ env.CORAL_CPP_REVISION }}
           path: coral-upstream
           submodules: recursive
 
@@ -149,7 +151,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: 2listic/coral-cpp
-          ref: main
+          ref: ${{ env.CORAL_CPP_REVISION }}
           path: coral-upstream
           submodules: recursive
 

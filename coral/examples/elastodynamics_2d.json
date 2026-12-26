@@ -25,7 +25,7 @@
         "qualified_id": "elastodynamics_parameter_file"
       },
       "3": {
-        "type": "Initialize parameters::std::function<void (dealii::ParameterAcceptor &, const std::string &)>",
+        "type": "ImmersX::initialize_parameters<1>",
         "position": {"x": 520, "y": 80},
         "qualified_id": "elastodynamics_initialize_parameters"
       },

@@ -4,8 +4,9 @@ ImmersX can build optional plugins for coral-cpp, the C++ graph runtime used by 
 
 ## Configure and build
 
-Point CMake at the installed coral-cpp package and leave the optional backend
-enabled:
+Start with the [shared Coral v1 SDK](../dealiiX-platform/index.md).
+Build the plugin and the host against the same core. The plugin requires
+explicit operation IDs, ordinary result ports and native graph validation.
 
 ```bash
 cmake -S . -B build-coral \
@@ -52,16 +53,75 @@ The current stable problem names are `ImmersX::Poisson<dim,spacedim>`,
 `ImmersX::Elastodynamics<dim,spacedim>`. Their parameter objects and lifecycle
 operations are registered under the same dimension-qualified naming scheme.
 
-To inspect a registry:
+## Discover operations and connect ports
+
+Use the SDK executable with the plugin for the desired ambient dimension.
+For a Debug installation on Linux, run these commands from the ImmersX root.
 
 ```bash
-DYLD_LIBRARY_PATH=/Users/heltai/dualistic/coral/inst/lib \
-  /Users/heltai/dualistic/coral/inst/bin/coral \
-  -p build-coral/coral/libcoral_backend_immersx_2_debug.so \
-  register --registry-path /tmp/immersx-coral-2d-registry.json
+export CORAL="$HOME/.local/coral/bin/Debug/coral-cpp"
+export PLUGIN="$PWD/build-coral/coral/libcoral_backend_immersx_2_debug.so"
+export LD_LIBRARY_PATH="$HOME/.local/coral/lib/Debug${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+"$CORAL" -p "$PLUGIN" register --registry-path /tmp/immersx-2d.json
+"$CORAL" -p "$PLUGIN" validate coral/examples/coupled_poisson_2d.json
 ```
 
-On Linux, use `LD_LIBRARY_PATH` in place of `DYLD_LIBRARY_PATH`.
+On macOS, set `DYLD_LIBRARY_PATH` in place of `LD_LIBRARY_PATH`. Validation
+checks the graph against the loaded registry without running a simulation.
+
+A node instance stores the exact registry key in `type`. For example,
+`ImmersX::gradient<2,2,Scalar>` and `ImmersX::test_gradient<2,2,Scalar>`
+belong to the same `Gradient` operation family. The first takes a field,
+the second a test expression. The key identifies one overload independently
+of compiler spelling and human-readable labels. A workflow written against
+the signature-based API must be rebuilt with the new keys and ports.
+
+A port ID is local to one operation. Read the ordered inputs and outputs
+from the chosen plugin. In the native registry these are indices into
+`arguments`. In a native workflow edge, `source_output` and `target_input`
+are zero-based positions within the respective lists. This example prints
+the mapping used by the coupled Poisson graph.
+
+```python
+import json
+
+with open("/tmp/immersx-2d.json") as stream:
+    registry = json.load(stream)
+node = registry["ImmersX::add_poisson<2,2>"]
+for side in ("inputs", "outputs"):
+    for ordinal, index in enumerate(node[side]):
+        port = node["arguments"][index]
+        print(side, ordinal, port["port_id"], port["type"])
+```
+
+| Side | Ordinal | Port ID | Meaning |
+|---|---|---|---|
+| Input | 0 | `adapter` | Linear execution to extend |
+| Input | 1 | `problem` | Assembled Poisson problem |
+| Input | 2 | `prefix` | Problem name in the composition |
+| Output | 0 | `result` | Problem handle for `ImmersX::solution_field<2,2>` |
+| Output | 1 | `adapter` | Updated execution for the next operation |
+
+Constructors and functions expose ordinary `result` ports. A mutable
+reference reappears under its input ID as a pass-through output. For example,
+`ImmersX::generate_domain<2,2>` mutates the domain in place and has just one
+output, `domain`. Wire that output to the finite element space constructor
+to enforce the order. The domain, field and solver stay in the backend.
+
+For a Coral MCP workflow, configure the local plugin, use `search_nodes`
+to find a family and `describe_node` to read the selected overload. Pass
+the exact type ID to `add_workflow_node` and use the declared port IDs with
+`connect_workflow_ports`. Let the tools generate the editor signatures.
+Run `validate_workflow` against the target plugin before submitting. Public
+Coral workflows and the native CLI examples use different file formats.
+
+To check the MCP connection without assembling a finite element system,
+add two `double` nodes with values `21` and `23` in the same execution
+stage as `ImmersX::assert_finite_below`. Connect their `result` ports to
+`value` and `limit`, respectively. Submit the validated workflow with
+`submit_workflow` and check for `succeeded` in `inspect_workflow_run`.
+This operation has no outputs. It fails if the value is nonfinite or
+is greater than or equal to the bound.
 
 ## Poisson graph
 
@@ -90,9 +150,9 @@ launcher and runtime library used by the deal.II installation, for example:
 ```bash
 cd /path/to/installed/examples
 mpirun -np 1 env \
-  DYLD_LIBRARY_PATH=/Users/heltai/dualistic/coral/inst/lib:/path/to/immersx/lib \
+  LD_LIBRARY_PATH="$HOME/.local/coral/lib/Debug:/path/to/immersx/lib" \
   THREADS=1 \
-  /Users/heltai/dualistic/coral/inst/bin/coral \
+  "$HOME/.local/coral/bin/Debug/coral-cpp" \
   -p /path/to/immersx/lib/immersx/coral/libcoral_backend_immersx_2_debug.so \
   run poisson_2d.json --graph poisson_2d.dot
 ```
@@ -149,9 +209,10 @@ FiberReinforcedElastodynamicsGraph
                                                        IDA
 ```
 
-The graph-facing `FiberMatrixProblem<dim>`, `FiberEmbeddedProblem<dim>`, and
-`FiberVelocityContinuity<dim>` nodes are small coral-cpp façades over the existing
-ImmersX Problems and `make_continuity_constraint()` helper. The execution
+The four accessors on `FiberReinforcedElastodynamicsGraph` each take one
+`graph` input and return an initialized component on `result`. The matrix
+problem, embedded problem, velocity interaction and execution adapter are
+output-only types. Connect them directly to their consumers. The execution
 adapter owns the IDA state and accepted-state output; when SUNDIALS is not
 available, it uses the existing fixed-step fallback. The driver remains the
 native owner of the physical assembly and writes matrix, fiber, and multiplier
@@ -233,12 +294,9 @@ adapter policy usable for the checked-in graph.
 
 `Test`, `Value`, `Gradient`, `Divergence`, `Symmetric gradient`, and `Curl`
 are operation families registered for the supported scalar/vector overloads.
-The node signatures remain concrete C++ value types, while their metadata
-keeps the graph vocabulary at the operation-family level. `Weak term` consumes
-the outputs of those expression nodes directly; it does not encode a
-Poisson- or Laplace-specific shortcut. The current Coral editor may
-still display concrete overloads separately until it groups nodes using the
-shared `operation` metadata.
+Use the exact overload key and follow the declared port types to choose
+compatible trial and test expressions. `Weak term` consumes those expression
+outputs directly.
 
 Boundary conditions follow the same explicit data-flow style:
 
@@ -281,9 +339,10 @@ the `Parsed function` operation has two variants:
   function handle. Its parameters are `Function constants`, `Function
   expression`, `Variable names`, `Modulation frequency`, and `Phase shift`.
 
-The same handle type can therefore be consumed by boundary conditions today
-and by `KnownTerm`/RHS graph operations when those operations are exposed in
-Coral.
+Boundary conditions and known terms consume the same function handle.
+For example, `ImmersX::parsed_term<2,2>` combines the handle with a scalar
+test expression. Use `ImmersX::add_known_term<2,2,Scalar>` to attach the
+result to the linear execution.
 
 The boundary helper rebuilds hanging-node and Dirichlet constraints on the
 owning space. For an inhomogeneous boundary, the linear weak-term assembly
@@ -330,9 +389,9 @@ Initialize parameters (both domains, refinement, FE space, adapter, output)
   +-> Create domain (space) ----+
   +-> Create domain (embedded) -+-> Co-refine domains
   +-> refinement parameters ---+       |
+                                       +-> result (report)
                                        +-> space -> Create finite element space
                                        +-> embedded
-                                       +-> report
 ```
 
 Connect `ImmersX::RefinementParameters<d2>` to the third input. Its constructor
@@ -340,9 +399,10 @@ accepts a subsection path, for example `/Co-refinement/`, so independent
 co-refinement operations can use separate parameter groups. The default C++
 constructor still uses `Local refinement parameters`.
 
-The three outputs, in order, are the updated owning space handle (port 0),
-the updated owning embedded handle (port 1), and an
-`ImmersX::LocalCoRefinementReport` (port 2). Both domains are finalized before
+The outputs of `ImmersX::co_refine<2,1,2>`, in order, are the
+`ImmersX::LocalCoRefinementReport` (`result`, port 0), the updated owning
+space handle (`space`, port 1) and the updated owning embedded handle
+(`embedded`, port 2). Both domains are finalized before
 any output becomes available. Do not insert `Generate domain` before this
 operation: it finalizes the mesh too early. Do not reuse a finalized domain in
 another co-refinement operation or attach application FE spaces before refinement.
@@ -379,8 +439,8 @@ pre/post-refinement, and field-transfer semantics.
 ## Tests
 
 When the coral-cpp executable target is available, CTest registers one registry
-test for each plugin. These tests verify the dimension policy, stable problem
-names, and common elementary types:
+test for each plugin. These tests verify dimensions, exact operation
+IDs, output-only types, result ports and mutable aliases. Run them with
 
 ```bash
 ctest --test-dir build-coral -R 'ImmersX.Coral.Registry' \
@@ -399,7 +459,9 @@ ctest --test-dir build-coral -R 'ImmersX.Coral.Graph' \
   --output-on-failure
 ```
 
-The tests check the generated graphviz files and the configured native output
+CTest validates the three editor examples directly. The numerical tests use
+one Coral worker and one deal.II thread per rank. They check the Graphviz
+files and the configured native output
 for Poisson, static elasticity, elastodynamics, both coupled workflows, fiber
 reinforcement, and ReducedPoisson. The co-refinement graph runs with one rank
 and, when an MPI launcher is available, two ranks.

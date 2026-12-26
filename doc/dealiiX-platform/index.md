@@ -15,25 +15,17 @@ The three projects have separate roles:
 
 ## Build and install coral-cpp
 
-Install coral-cpp before configuring ImmersX. The checkout must include
-the coral-cpp `entt` submodule:
+Use the strict Coral v1 SDK with explicit function IDs, ordinary result
+ports and the `validate` command. The executable and the plugin must share
+one core library because it owns the registry. Run the following commands
+outside the ImmersX checkout to install both build configurations from
+the revision tested in `.github/workflows/coral.yml`.
 
 ```bash
-git clone --recurse-submodules https://github.com/2listic/coral-cpp.git coral
-cd coral
-git checkout installable-plugin-sdk
-cd /path/to/immersx
-base64 -d .github/coral/coral-api.patch.gz.b64 | gzip -d | \
-  git -C /path/to/coral apply
-```
-
-The remote `installable-plugin-sdk` branch currently predates the registry API
-used by ImmersX. Omit the patch step after coral-cpp publishes that API on the
-branch. Use a shared coral-cpp core. The plugin and the coral-cpp executable must use
-that same core library because the core owns the coral-cpp runtime type registry. The following
-build installs both configurations side by side:
-
-```bash
+git clone https://github.com/2listic/coral-cpp.git
+cd coral-cpp
+git checkout --detach c962b2b17e3b17c31c3a25f684eb05ada9d6182b
+git submodule update --init --recursive
 cmake -S . -B build -G "Ninja Multi-Config" \
   -DCMAKE_INSTALL_PREFIX="$HOME/.local/coral" \
   -DCORAL_BUILD_BACKEND_DEALII=OFF \
@@ -51,10 +43,6 @@ This installs the coral-cpp CMake package at:
 ```text
 $HOME/.local/coral/lib/cmake/coral
 ```
-
-If the installable package changes have been merged into the coral-cpp branch you
-are using, the explicit `git checkout installable-plugin-sdk` step is not
-needed. Keep the recursive submodule checkout and the shared-core options.
 
 ## Build an ImmersX plugin for coral-cpp
 
@@ -91,10 +79,9 @@ build-coral/coral/libcoral_backend_immersx_2_debug.so
 build-coral/coral/libcoral_backend_immersx_3_debug.so
 ```
 
-The extension is `.dylib` on macOS. For a single-configuration Debug or
-Release build, only the matching set is created. The plugin targets link to
-both the ImmersX library and `coral::core`; do not link a plugin to a different
-coral-cpp build.
+A single-configuration build creates only the matching set. CMake builds
+the plugins as loadable modules, including `.so` modules on macOS, and
+links each one to the ImmersX library and `coral::core`.
 
 To install the plugin and its graph examples:
 
@@ -162,12 +149,14 @@ The platform needs three paths for a local coral-cpp workflow:
    `$HOME/.local/immersx-coral/lib/immersx/coral/libcoral_backend_immersx_2_debug.so`;
 3. the working directory containing the graph and parameter files.
 
-Use the platform's local coral-cpp execution mode with those paths. The platform
-loads the plugin to obtain its registry, then sends the selected graph to the
-coral-cpp executable. The same plugin path can be inspected independently with the
-`coral-cpp register` command shown above.
+Select the local coral-cpp target and point it at that executable,
+plugin and working directory. Coral reads the registry from the installed
+plugin. The standard Coral MCP server then exposes the same operations
+through `search_nodes` and `describe_node`. The plugin does not run its
+own MCP server.
 
-The platform repository documents its local and container workflows here:
+The [backend guide](../how-to/coral-backend) explains how to inspect the
+registry, resolve port IDs and validate the native JSON examples.
 
 - [Run coral-cpp locally](https://github.com/2listic/coral/blob/main/docs/run-coral-local.md)
 - [Run coral-cpp in Docker](https://github.com/2listic/coral/blob/main/docs/run-coral-docker.md)

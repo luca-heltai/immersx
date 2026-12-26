@@ -7,52 +7,10 @@
 
 namespace ImmersX::Coral
 {
-  /** Fix factory keys before registration: default template argument spelling
-   * otherwise depends on the compiler and on which application is included
-   * first.
-   */
-  inline void
-  register_lifted_factory_keys()
-  {
-    using Domain         = ImmersX::Domain<3, 3>;
-    using DomainHandle   = std::shared_ptr<Domain>;
-    using Representative = std::shared_ptr<ImmersX::Domain<1, 3>>;
-    using Space          = ImmersX::FiniteElementSpace<3, 3>;
-    using SpaceHandle    = std::shared_ptr<Space>;
-    using View           = ImmersX::FiniteElementSpaceView<3, 3>;
-    using Conditions     = ImmersX::BoundaryConditions<3, 3>;
-    coral::detail::set_type_alias<
-      std::function<DomainHandle(const ImmersX::DomainParameters<3, 3> &)>>(
-      "ImmersX::CreateDomainFactory<3,3>()");
-    coral::detail::set_type_alias<
-      std::function<ImmersX::LocalCoRefinementReport(
-        DomainHandle &,
-        Representative &,
-        const ImmersX::RefinementParameters<1> &)>>(
-      "ImmersX::CoRefineDomainsFactory<3,1,3>()");
-    coral::detail::set_type_alias<std::function<
-      SpaceHandle(const DomainHandle &,
-                  const ImmersX::FiniteElementSpaceParameters<3, 3> &)>>(
-      "ImmersX::CreateSpaceFactory<3,3>()");
-    coral::detail::set_type_alias<std::function<View(const SpaceHandle &)>>(
-      "ImmersX::SpaceViewFactory<3,3>()");
-    const auto boundary_keys = [](auto extractor, const std::string &kind) {
-      using Field = ImmersX::Field<3, 3, decltype(extractor)>;
-      coral::detail::set_type_alias<std::function<Conditions(const Field &)>>(
-        "ImmersX::BoundaryConditionsFactory<3," + kind + ">()");
-      coral::detail::set_type_alias<
-        std::function<Field(const Conditions &, const Field &)>>(
-        "ImmersX::ApplyBoundaryFactory<3," + kind + ">()");
-    };
-    boundary_keys(dealii::FEValuesExtractors::Scalar(0), "Scalar");
-    boundary_keys(dealii::FEValuesExtractors::Vector(0), "Vector");
-  }
-
   inline void
   register_lifted_poisson_types()
   {
     register_primitive_types<3, 3>();
-    register_owned_finite_element_space_types<1, 3>();
     register_primitive_finite_element_space_types<1, 3>();
     using Bulk  = ImmersX::Field<3, 3, dealii::FEValuesExtractors::Scalar>;
     using Modal = ImmersX::Field<1, 3, dealii::FEValuesExtractors::Scalar>;
@@ -76,14 +34,12 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<Interaction>();
 
     using MakeLift = std::function<Geometry(const Modal &, const Lift &)>;
-    coral::detail::set_type_alias<MakeLift>(
-      "ImmersX::ModalLiftFactory<1,2,3>()");
     coral::NodeObject::register_function(
       MakeLift([](const Modal &field, const Lift &lift) {
         return std::make_shared<NativeGeometry>(
           ImmersX::modal_lift(field, lift));
       }),
-      {"modal coefficients", "lift parameters"},
+      {"ImmersX::modal_lift", "modal_coefficients", "lift_parameters"},
       method_metadata(
         "Modal lift",
         "Modal lift",
@@ -93,8 +49,6 @@ namespace ImmersX::Coral
         "create"));
     using MakeImportedLift =
       std::function<Geometry(const Modal &, const Lift &, const Input &)>;
-    coral::detail::set_type_alias<MakeImportedLift>(
-      "ImmersX::ImportedModalLiftFactory<1,2,3>()");
     coral::NodeObject::register_function(
       MakeImportedLift(
         [](const Modal &field, const Lift &lift, const Input &radius) {
@@ -104,7 +58,10 @@ namespace ImmersX::Coral
                                 ImmersX::modal_radius(ImmersX::frozen(
                                   radius.field(), radius.coefficients()))));
         }),
-      {"modal coefficients", "lift parameters", "radius field"},
+      {"ImmersX::imported_modal_lift",
+       "modal_coefficients",
+       "lift_parameters",
+       "radius_field"},
       method_metadata(
         "Modal lift",
         "Modal lift",
@@ -113,7 +70,6 @@ namespace ImmersX::Coral
         "ModalLift",
         "create"));
     using MakeData = std::function<Function(const std::string &, const Lift &)>;
-    coral::detail::set_type_alias<MakeData>("ImmersX::ModalDataFactory<3>()");
     coral::NodeObject::register_function(
       MakeData([](const std::string &expressions, const Lift &lift) {
         const ImmersX::TensorProductLiftSupport<1, 2, 3> resolved(
@@ -127,7 +83,7 @@ namespace ImmersX::Coral
                              true);
         return Function{function};
       }),
-      {"coefficient expressions", "lift parameters"},
+      {"ImmersX::modal_data", "coefficient_expressions", "lift_parameters"},
       method_metadata(
         "Modal data",
         "Modal data",
@@ -143,8 +99,6 @@ namespace ImmersX::Coral
                                                    const std::string &,
                                                    const Lift &,
                                                    const std::string &)>;
-    coral::detail::set_type_alias<ImportedDataFactory>(
-      "ImmersX::ImportedModalDataFactory<3>()");
     coral::NodeObject::register_function(
       ImportedDataFactory([](const DomainHandle &domain,
                              const std::string  &expressions,
@@ -157,10 +111,11 @@ namespace ImmersX::Coral
                                              support.selected_modes().size(),
                                              selector);
       }),
-      {"representative domain",
-       "coefficient expressions",
-       "lift parameters",
-       "input field selector"},
+      {"ImmersX::imported_modal_data",
+       "representative_domain",
+       "coefficient_expressions",
+       "lift_parameters",
+       "input_field_selector"},
       method_metadata(
         "Modal data",
         "Modal data",
@@ -170,14 +125,15 @@ namespace ImmersX::Coral
         "data"));
     using ImportedInteractionFactory =
       std::function<Interaction(const Bulk &, const Geometry &, const Data &)>;
-    coral::detail::set_type_alias<ImportedInteractionFactory>(
-      "ImmersX::ImportedLiftedMultiplierFactory<3>()");
     coral::NodeObject::register_function(
       ImportedInteractionFactory(
         [](const Bulk &bulk, const Geometry &lift, const Data &data) {
           return std::make_shared<NativeInteraction>(bulk, *lift, data);
         }),
-      {"bulk field", "modal observable", "modal data"},
+      {"ImmersX::imported_lifted_multiplier",
+       "bulk_field",
+       "modal_observable",
+       "modal_data"},
       method_metadata(
         "Lifted multiplier interaction",
         "Lifted multiplier interaction",
@@ -188,14 +144,15 @@ namespace ImmersX::Coral
 
     using MakeInteraction = std::function<
       Interaction(const Bulk &, const Geometry &, const Function &)>;
-    coral::detail::set_type_alias<MakeInteraction>(
-      "ImmersX::LiftedMultiplierFactory<3>()");
     coral::NodeObject::register_function(
       MakeInteraction(
         [](const Bulk &bulk, const Geometry &lift, const Function &data) {
           return std::make_shared<NativeInteraction>(bulk, *lift, data.value);
         }),
-      {"bulk field", "modal observable", "modal data"},
+      {"ImmersX::lifted_multiplier",
+       "bulk_field",
+       "modal_observable",
+       "modal_data"},
       method_metadata(
         "Lifted multiplier interaction",
         "Lifted multiplier interaction",
@@ -205,15 +162,13 @@ namespace ImmersX::Coral
         "create"));
     using AddInteraction = std::function<
       Modal(AdapterHandle &, const Interaction &, const std::string &)>;
-    coral::detail::set_type_alias<AddInteraction>(
-      "ImmersX::AddLiftedMultiplier<3>()");
     coral::NodeObject::register_function(
       AddInteraction([](AdapterHandle     &adapter,
                         const Interaction &interaction,
                         const std::string &prefix) {
         return adapter->add(*interaction, prefix).fields().multiplier;
       }),
-      {"adapter", "interaction", "prefix"},
+      {"ImmersX::add_lifted_multiplier", "adapter", "interaction", "prefix"},
       method_metadata(
         "Add lifted multiplier",
         "Add lifted multiplier",
@@ -222,8 +177,6 @@ namespace ImmersX::Coral
         "LinearExecution",
         "add_interaction"));
     using Coefficient = std::function<Modal(const Modal &, unsigned int)>;
-    coral::detail::set_type_alias<Coefficient>(
-      "ImmersX::ModalCoefficientField<1,3>()");
     coral::NodeObject::register_function(
       Coefficient([](const Modal &field, unsigned int component) {
         AssertThrow(component < field.finite_element().n_components(),
@@ -233,7 +186,7 @@ namespace ImmersX::Coral
                  dealii::FEValuesExtractors::Scalar(component))
           .with_id(field.id());
       }),
-      {"multiplier field", "component"},
+      {"ImmersX::modal_output_field", "multiplier_field", "component"},
       method_metadata(
         "Modal output coefficient field",
         "Modal output coefficient field",
@@ -247,7 +200,6 @@ namespace ImmersX::Coral
                                       const Geometry &,
                                       const Modal &,
                                       const std::string &)>;
-    coral::detail::set_type_alias<Output>("ImmersX::WriteModalLift<3>()");
     coral::NodeObject::register_function(
       Output([](const AdapterHandle &adapter,
                 const State         &state,
@@ -259,11 +211,12 @@ namespace ImmersX::Coral
                                       adapter->field(state, field),
                                       filename);
       }),
-      {"adapter",
+      {"ImmersX::write_modal_lift",
+       "adapter",
        "state",
-       "bulk field",
-       "modal observable",
-       "multiplier field",
+       "bulk_field",
+       "modal_observable",
+       "multiplier_field",
        "filename"},
       method_metadata(
         "Write modal lift",

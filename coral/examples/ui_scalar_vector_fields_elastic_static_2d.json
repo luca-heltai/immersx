@@ -25,7 +25,7 @@
         "qualified_id": "elastic_static_parameter_file"
       },
       "3": {
-        "type": "Initialize parameters::std::function<void (dealii::ParameterAcceptor &, const std::string &)>",
+        "type": "ImmersX::initialize_parameters<1>",
         "position": {"x": 520, "y": 80},
         "qualified_id": "elastic_static_initialize_parameters"
       },
@@ -40,7 +40,7 @@
         "qualified_id": "elastic_static_setup"
       },
       "6": {
-        "type": "Finite element space::std::function<ImmersX::FiniteElementSpaceView<2, 2> (const ImmersX::ElasticStaticProblem<2, 2> &)>",
+        "type": "ImmersX::ElasticStatic<2,2>::space",
         "position": {"x": 1240, "y": 40},
         "qualified_id": "elastic_static_finite_element_space"
       },
@@ -51,7 +51,7 @@
         "qualified_id": "scalar_field_name"
       },
       "8": {
-        "type": "Scalar field::std::function<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar> (const ImmersX::FiniteElementSpaceView<2, 2> &, const std::string &)>",
+        "type": "ImmersX::scalar_field<2,2>",
         "position": {"x": 1540, "y": 40},
         "qualified_id": "scalar_field"
       },
@@ -62,7 +62,7 @@
         "qualified_id": "vector_field_name"
       },
       "10": {
-        "type": "Vector field::std::function<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Vector> (const ImmersX::FiniteElementSpaceView<2, 2> &, const std::string &)>",
+        "type": "ImmersX::vector_field<2,2>",
         "position": {"x": 1540, "y": 260},
         "qualified_id": "vector_field"
       },
@@ -72,17 +72,17 @@
         "qualified_id": "elastic_static_solve"
       },
       "12": {
-        "type": "ImmersX::ElasticStatic<2,2>::output_results::std::function<void(ImmersX::ElasticStaticProblem<2, 2>&)>",
+        "type": "ImmersX::ElasticStatic<2,2>::output_results",
         "position": {"x": 1760, "y": 500},
         "qualified_id": "elastic_static_output"
       },
       "13": {
-        "type": "Value::std::function<ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::ValueOperation> (const ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar> &)>",
+        "type": "ImmersX::value<2,2,Scalar>",
         "position": {"x": 1800, "y": 40},
         "qualified_id": "scalar_field_value"
       },
       "14": {
-        "type": "Divergence::std::function<ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Vector>, ImmersX::detail::DivergenceOperation> (const ImmersX::Field<2, 2, dealii::FEValuesExtractors::Vector> &)>",
+        "type": "ImmersX::divergence<2,2,Vector>",
         "position": {"x": 1800, "y": 260},
         "qualified_id": "vector_field_divergence"
       }

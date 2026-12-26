@@ -136,6 +136,23 @@ foreach(_build_type ${_d2_build_types})
                    TIMEOUT 115
                    ENVIRONMENT "${_coral_test_environment}")
 
+      # These editor examples end in values and have no output file to compare.
+      if(IMMERSX_ENABLE_CORAL_GRAPH_TESTS AND _spacedim EQUAL 2)
+        foreach(_example
+            ui_finite_element_space_poisson_2d
+            ui_finite_element_space_elastic_static_2d
+            ui_scalar_vector_fields_elastic_static_2d)
+          set(_test "ImmersX.Coral.Graph.Validate.${_example}${_postfix}")
+          add_test(NAME "${_test}"
+            COMMAND coral::coral -p $<TARGET_FILE:${_plugin}> validate
+                    "${CMAKE_CURRENT_SOURCE_DIR}/examples/${_example}.json")
+          set_tests_properties("${_test}" PROPERTIES
+            LABELS "integration;quick;mpi"
+            TIMEOUT 115
+            ENVIRONMENT "${_coral_test_environment}")
+        endforeach()
+      endif()
+
       if(IMMERSX_ENABLE_CORAL_GRAPH_TESTS AND _spacedim EQUAL 3)
         if(NOT IMMERSX_PYTHON_EXECUTABLE)
           message(FATAL_ERROR "Coral Robin graph checks require Python 3.")

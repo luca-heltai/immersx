@@ -31,7 +31,11 @@ namespace ImmersX::Coral
           return ImmersX::LocalCoRefinement<d1, d2, spacedim>(parameters)
             .run(*space, *embedded);
         }),
-      {"space", "embedded", "parameters"},
+      {"ImmersX::co_refine<" + std::to_string(d1) + "," +
+         dimensions(d2, spacedim) + ">",
+       "space",
+       "embedded",
+       "parameters"},
       method_metadata(
         "Co-refine domains",
         "Co-refine domains",
@@ -39,7 +43,7 @@ namespace ImmersX::Coral
           "D in " + std::to_string(spacedim) + "D",
         "Refine two distinct, unfinalized domains, retain imported fields, "
         "and finalize both meshes before constructing application FE spaces. "
-        "Outputs are space, embedded, and the global violation report.",
+        "Outputs are the global violation report, space, and embedded.",
         "LocalCoRefinement",
         "run"));
   }
@@ -72,38 +76,42 @@ namespace ImmersX::Coral
     using CountReader      = std::function<unsigned long long(const Report &)>;
     using SatisfiedReader  = std::function<bool(const Report &)>;
     using RequireSatisfied = std::function<void(const Report &)>;
-    // Serialized graph keys must not depend on compiler-specific function
-    // names.
-    coral::detail::set_type_alias<CountReader>(
-      "std::function<unsigned long long (const ImmersX::LocalCoRefinementReport &)>");
-    coral::detail::set_type_alias<SatisfiedReader>(
-      "std::function<bool (const ImmersX::LocalCoRefinementReport &)>");
-    coral::detail::set_type_alias<RequireSatisfied>(
-      "std::function<void (const ImmersX::LocalCoRefinementReport &)>");
     coral::detail::set_type_alias<Report>("ImmersX::LocalCoRefinementReport");
     coral::NodeObject::register_output_type<Report>();
     coral::detail::set_type_alias<unsigned long long>("unsigned long long");
     coral::NodeObject::register_elementary_type<unsigned long long>();
 
-    for (const auto &entry :
-         {std::make_pair("intersecting pairs", &Report::intersecting_pairs),
-          std::make_pair("lower violations", &Report::lower_violations),
-          std::make_pair("upper violations", &Report::upper_violations)})
+    struct Count
+    {
+      const char                          *id;
+      const char                          *label;
+      decltype(Report::intersecting_pairs) Report::*member;
+    };
+    for (const auto &entry : {Count{"intersecting_pairs",
+                                    "intersecting pairs",
+                                    &Report::intersecting_pairs},
+                              Count{"lower_violations",
+                                    "lower violations",
+                                    &Report::lower_violations},
+                              Count{"upper_violations",
+                                    "upper violations",
+                                    &Report::upper_violations}})
       coral::NodeObject::register_function(
-        CountReader([member = entry.second](const Report &report) {
+        CountReader([member = entry.member](const Report &report) {
           return report.*member;
         }),
-        {"report"},
-        method_metadata("Co-refinement " + std::string(entry.first),
-                        "Co-refinement " + std::string(entry.first),
+        {"ImmersX::LocalCoRefinementReport::" + std::string(entry.id),
+         "report"},
+        method_metadata("Co-refinement " + std::string(entry.label),
+                        "Co-refinement " + std::string(entry.label),
                         "Global count",
                         "Read a global bounding-box pair count.",
                         "LocalCoRefinementReport",
-                        entry.first));
+                        entry.label));
 
     coral::NodeObject::register_function(
       SatisfiedReader([](const Report &report) { return report.satisfied(); }),
-      {"report"},
+      {"ImmersX::LocalCoRefinementReport::satisfied", "report"},
       method_metadata(
         "Co-refinement satisfied",
         "Co-refinement satisfied",
@@ -117,7 +125,7 @@ namespace ImmersX::Coral
                     dealii::ExcMessage(
                       "Co-refinement diameter bounds are not satisfied."));
       }),
-      {"report"},
+      {"ImmersX::LocalCoRefinementReport::require_satisfied", "report"},
       method_metadata(
         "Require satisfied co-refinement",
         "Require satisfied co-refinement",

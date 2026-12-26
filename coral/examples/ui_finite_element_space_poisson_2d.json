@@ -25,7 +25,7 @@
         "qualified_id": "poisson_parameter_file"
       },
       "3": {
-        "type": "Initialize parameters::std::function<void (dealii::ParameterAcceptor &, const std::string &)>",
+        "type": "ImmersX::initialize_parameters<1>",
         "position": {"x": 500, "y": 80},
         "qualified_id": "poisson_initialize_parameters"
       },
@@ -50,7 +50,7 @@
         "qualified_id": "poisson_setup_system"
       },
       "8": {
-        "type": "Finite element space::std::function<ImmersX::FiniteElementSpaceView<2, 2> (const ImmersX::PoissonSolver<2, 2> &)>",
+        "type": "ImmersX::Poisson<2,2>::space",
         "position": {"x": 1600, "y": 40},
         "qualified_id": "poisson_finite_element_space"
       }

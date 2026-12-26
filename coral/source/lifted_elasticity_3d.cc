@@ -55,7 +55,7 @@ namespace ImmersX::Coral
       std::function<Law(double, double)>([](double mu, double lambda) {
         return Law{mu, lambda};
       }),
-      {"mu", "lambda"},
+      {"ImmersX::isotropic_elastic_law", "mu", "lambda"},
       method_metadata("Isotropic elastic law",
                       "Isotropic elastic law",
                       "3D",
@@ -67,7 +67,7 @@ namespace ImmersX::Coral
         [](const Bulk &field, const Law &law) {
           return ImmersX::isotropic_elasticity_term(field, law);
         }),
-      {"displacement", "law"},
+      {"ImmersX::elasticity_energy", "displacement", "law"},
       method_metadata(
         "Elasticity energy term",
         "Elasticity energy term",
@@ -84,7 +84,7 @@ namespace ImmersX::Coral
               return make_amg_preconditioner(matrix, reinit);
             });
         }),
-      {"adapter", "term"},
+      {"ImmersX::add_elasticity_energy", "adapter", "term"},
       method_metadata(
         "Add elasticity energy",
         "Add elasticity energy",
@@ -102,7 +102,10 @@ namespace ImmersX::Coral
           adapter->add(ImmersX::static_elasticity_robin(field, parameters),
                        "robin");
         }),
-      {"adapter", "displacement", "parameters"},
+      {"ImmersX::add_elasticity_robin",
+       "adapter",
+       "displacement",
+       "parameters"},
       method_metadata(
         "Add elasticity Robin boundary",
         "Add elasticity Robin boundary",
@@ -118,7 +121,7 @@ namespace ImmersX::Coral
           return space.field(name,
                              dealii::FEValuesExtractors::Scalar(component));
         }),
-      {"space", "component", "name"},
+      {"ImmersX::modal_coefficient_field", "space", "component", "name"},
       method_metadata(
         "Modal coefficient field",
         "Modal coefficient field",
@@ -134,7 +137,7 @@ namespace ImmersX::Coral
            unsigned int       slot) {
           return ImmersX::lift(value, geometry).mode(slot);
         }),
-      {"value", "geometry", "slot"},
+      {"ImmersX::vector_lift", "value", "geometry", "slot"},
       method_metadata(
         "Vector tensor-product lift",
         "Vector tensor-product lift",
@@ -145,7 +148,7 @@ namespace ImmersX::Coral
     coral::NodeObject::register_function(
       std::function<LiftedTest(const Lifted &)>(
         [](const Lifted &lift) { return ImmersX::test(lift); }),
-      {"lift"},
+      {"ImmersX::lifted_vector_test", "lift"},
       method_metadata("Lifted vector test",
                       "Lifted vector test",
                       "1D to surface",
@@ -157,7 +160,7 @@ namespace ImmersX::Coral
         [](const Bulk &field, const LiftedTest &target) {
           return ImmersX::weak_term(ImmersX::value(field), target);
         }),
-      {"displacement", "test"},
+      {"ImmersX::lifted_vector_term", "displacement", "test"},
       method_metadata(
         "Lifted vector weak term",
         "Lifted vector weak term",
@@ -171,7 +174,7 @@ namespace ImmersX::Coral
         sum.add(term);
         return sum;
       }),
-      {"term"},
+      {"ImmersX::modal_weak_sum", "term"},
       method_metadata("Modal weak sum",
                       "Modal weak sum",
                       "Unified Constraint",
@@ -185,7 +188,7 @@ namespace ImmersX::Coral
           sum.add(term);
           return sum;
         }),
-      {"sum", "term"},
+      {"ImmersX::append_modal_term", "sum", "term"},
       method_metadata("Append modal weak term",
                       "Append modal weak term",
                       "Unified Constraint",
@@ -202,7 +205,7 @@ namespace ImmersX::Coral
                       dealii::ExcMessage("Modal data function is null."));
           return ImmersX::lifted_modal_load(lift, *data.value, component);
         }),
-      {"lift", "data", "component"},
+      {"ImmersX::project_modal_data", "lift", "data", "component"},
       method_metadata(
         "Project modal data",
         "Project modal data",
@@ -220,7 +223,7 @@ namespace ImmersX::Coral
           *rhs += *right.second;
           return Projection{matrix, rhs};
         }),
-      {"left", "right"},
+      {"ImmersX::sum_modal_projections", "left", "right"},
       method_metadata(
         "Sum modal projections",
         "Sum modal projections",
@@ -235,7 +238,7 @@ namespace ImmersX::Coral
                                                   projection.first,
                                                   *projection.second);
         }),
-      {"terms", "projection"},
+      {"ImmersX::modal_interaction", "terms", "projection"},
       method_metadata(
         "Modal multiplier interaction",
         "Modal multiplier interaction",
@@ -248,7 +251,7 @@ namespace ImmersX::Coral
         [](AdapterHandle &adapter, const Interaction &interaction) {
           return adapter->add(interaction, "modal").fields().multiplier;
         }),
-      {"adapter", "interaction"},
+      {"ImmersX::add_modal_interaction", "adapter", "interaction"},
       method_metadata(
         "Add modal interaction",
         "Add modal interaction",
@@ -261,7 +264,7 @@ namespace ImmersX::Coral
         [](const Scalar &field, const Scalar &registered) {
           return field.with_id(registered.id());
         }),
-      {"component", "registered"},
+      {"ImmersX::registered_modal_component", "component", "registered"},
       method_metadata(
         "Registered modal component",
         "Registered modal component",

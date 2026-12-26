@@ -420,29 +420,18 @@ fine; sharing a CMake build directory is not.
 
 ### Coral and the coral-cpp backend
 
-coral-cpp plugin work requires an installed coral-cpp package before ImmersX is
-configured. coral-cpp contains the `entt` submodule, so check it out recursively:
+Build the strict Coral v1 SDK before configuring ImmersX. It must support
+explicit function IDs, ordinary result ports and native graph validation.
+Keep the executable and plugin on the same shared core. Clone coral-cpp
+alongside ImmersX so the checkout stays separate from ImmersX's `coral/`
+plugin sources.
 
 ```bash
-git clone --recurse-submodules https://github.com/2listic/coral-cpp.git coral
-```
-
-The current remote `installable-plugin-sdk` branch predates the registry API
-used by ImmersX. Apply the checked-in compatibility patch until Coral publishes
-that API on the branch:
-
-```bash
-git -C coral checkout installable-plugin-sdk
-base64 -d /path/to/immersx/.github/coral/coral-api.patch.gz.b64 | \
-  gzip -d | git -C coral apply
-```
-
-Build Coral with a shared core and install its CMake package. Use the
-`installable-plugin-sdk` branch when working against a Coral checkout that has
-not merged the installable package changes:
-
-```bash
-cmake -S coral -B coral-build -G Ninja \
+cd /path/to/parent
+git clone https://github.com/2listic/coral-cpp.git coral-cpp
+git -C coral-cpp checkout --detach c962b2b17e3b17c31c3a25f684eb05ada9d6182b
+git -C coral-cpp submodule update --init --recursive
+cmake -S coral-cpp -B coral-build -G Ninja \
   -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_INSTALL_PREFIX="$HOME/.local/coral" \
   -DCORAL_BUILD_BACKEND_DEALII=OFF \
@@ -456,6 +445,7 @@ cmake --install coral-build
 Configure ImmersX with the installed package and enable the plugin targets:
 
 ```bash
+cd /path/to/immersx
 cmake -S . -B build-coral \
   -DCMAKE_BUILD_TYPE=Debug \
   -Dcoral_DIR="$HOME/.local/coral/lib/cmake/coral" \
