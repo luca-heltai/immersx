@@ -862,7 +862,8 @@ namespace ImmersX
     names.emplace_back("total_pressure");
     names.emplace_back("pore_pressure");
     using namespace DataComponentInterpretation;
-    std::vector<dealii::DataComponentInterpretation::DataComponentInterpretation>
+    std::vector<
+      dealii::DataComponentInterpretation::DataComponentInterpretation>
       interpretations(dim, component_is_part_of_vector);
     interpretations.push_back(component_is_scalar);
     interpretations.push_back(component_is_scalar);
