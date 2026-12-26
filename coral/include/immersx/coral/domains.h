@@ -27,7 +27,8 @@ namespace ImmersX::Coral
     using StaticField   = typename DomainType::ImportedFields::FieldView;
 
     register_parameter_type<Parameters>("ImmersX::DomainParameters<" +
-                                        dimensions(dim, spacedim) + ">");
+                                          dimensions(dim, spacedim) + ">",
+                                        "Domain parameters");
     coral::detail::set_type_alias<DomainHandle>(
       "ImmersX::OwnedDomain<" + dimensions(dim, spacedim) + ">");
     coral::NodeObject::register_output_type<DomainHandle>();
@@ -36,12 +37,12 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<StaticField>();
 
     coral::register_function(operation_id("create_domain", dim, spacedim),
-                             std::function<DomainHandle(const Parameters &)>(
-                               [](const Parameters &parameters) {
-                                 return std::make_shared<DomainType>(
-                                   parameters, MPI_COMM_WORLD);
-                               }))
-      .input("parameters")
+                             [](const Parameters &parameters) {
+                               return std::make_shared<DomainType>(
+                                 parameters, MPI_COMM_WORLD);
+                             })
+      .input("parameters", "Parameters")
+      .category("ImmersX/Meshes")
       .metadata(method_metadata("Create domain",
                                 "Domain",
                                 "Owned domain. " + dimensions(dim, spacedim),
@@ -49,12 +50,10 @@ namespace ImmersX::Coral
                                 "Domain",
                                 "create"));
 
-    coral::register_function(operation_id("generate_domain", dim, spacedim),
-                             std::function<void(DomainHandle &)>(
-                               [](DomainHandle &domain) {
-                                 domain->make_grid();
-                               }))
-      .input("domain")
+    coral::register_shared_method(
+      operation_id("generate_domain", dim, spacedim), &DomainType::make_grid)
+      .receiver("domain", "Domain")
+      .category("ImmersX/Meshes")
       .metadata(method_metadata("Generate domain",
                                 "Generate domain",
                                 "Owned domain. " + dimensions(dim, spacedim),
@@ -62,15 +61,54 @@ namespace ImmersX::Coral
                                 "Domain",
                                 "make_grid"));
 
+    coral::register_shared_method(operation_id("prepare_grid", dim, spacedim),
+                                  static_cast<void (DomainType::*)(bool)>(
+                                    &DomainType::prepare_grid))
+      .receiver("domain", "Domain")
+      .input("serial", "Serial")
+      .display_name("Prepare grid")
+      .description("Prepare the mesh before co-refinement.")
+      .category("ImmersX/Meshes");
+    coral::register_shared_method(operation_id("finalize_grid", dim, spacedim),
+                                  static_cast<void (DomainType::*)()>(
+                                    &DomainType::finalize_grid))
+      .receiver("domain", "Domain")
+      .display_name("Finalize grid")
+      .description("Finalize a prepared mesh before creating spaces.")
+      .category("ImmersX/Meshes");
+    coral::register_shared_method(operation_id("grid_is_prepared",
+                                               dim,
+                                               spacedim),
+                                  &DomainType::grid_is_prepared)
+      .receiver("domain", "Domain")
+      .display_name("Grid prepared")
+      .description("Check whether the domain is ready for co-refinement.")
+      .output("result", "Grid prepared")
+      .category("ImmersX/Meshes");
+    coral::register_shared_method(
+      operation_id("uses_fully_distributed_triangulation", dim, spacedim),
+      &DomainType::uses_fully_distributed_triangulation)
+      .receiver("domain", "Domain")
+      .display_name("Fully distributed mesh")
+      .description("Check whether the domain uses fully distributed storage.")
+      .output("result", "Fully distributed mesh")
+      .category("ImmersX/Meshes");
+    coral::register_shared_method(operation_id("has_vtk_fields", dim, spacedim),
+                                  &DomainType::has_vtk_fields)
+      .receiver("domain", "Domain")
+      .display_name("Has VTK fields")
+      .description("Check whether the domain imported VTK data.")
+      .output("result", "Has VTK fields")
+      .category("ImmersX/Meshes");
     coral::register_function(operation_id("triangulation", dim, spacedim),
-                             std::function<Triangulation(const DomainHandle &)>(
-                               [](const DomainHandle &domain) {
-                                 Triangulation triangulation;
-                                 triangulation.copy_triangulation(
-                                   domain->triangulation());
-                                 return triangulation;
-                               }))
-      .input("domain")
+                             [](const DomainHandle &domain) {
+                               Triangulation triangulation;
+                               triangulation.copy_triangulation(
+                                 domain->triangulation());
+                               return triangulation;
+                             })
+      .input("domain", "Domain")
+      .category("ImmersX/Meshes")
       .metadata(method_metadata(
         "Triangulation",
         "Triangulation",
@@ -79,14 +117,14 @@ namespace ImmersX::Coral
         "Domain",
         "triangulation"));
 
-    coral::register_function(
-      operation_id("static_scalar_field", dim, spacedim),
-      std::function<StaticField(const DomainHandle &, const std::string &)>(
-        [](const DomainHandle &domain, const std::string &name) {
-          return domain->field(name);
-        }))
-      .input("domain")
-      .input("name")
+    coral::register_function(operation_id("static_scalar_field", dim, spacedim),
+                             [](const DomainHandle &domain,
+                                const std::string  &name) {
+                               return domain->field(name);
+                             })
+      .input("domain", "Domain")
+      .input("name", "Name")
+      .category("ImmersX/Meshes")
       .metadata(method_metadata(
         "Static scalar field",
         "Static scalar field",
@@ -102,17 +140,16 @@ namespace ImmersX::Coral
   {
     using Parameters   = ImmersX::FiniteElementSpaceParameters<dim, spacedim>;
     using Space        = ImmersX::FiniteElementSpace<dim, spacedim>;
-    using SpaceHandle  = std::shared_ptr<Space>;
     using DomainHandle = std::shared_ptr<ImmersX::Domain<dim, spacedim>>;
 
     coral::register_function(
       operation_id("space_from_domain", dim, spacedim),
-      std::function<SpaceHandle(const DomainHandle &, const Parameters &)>(
-        [](const DomainHandle &domain, const Parameters &parameters) {
-          return std::make_shared<Space>(domain->triangulation(), parameters);
-        }))
-      .input("domain")
-      .input("parameters")
+      [](const DomainHandle &domain, const Parameters &parameters) {
+        return std::make_shared<Space>(domain->triangulation(), parameters);
+      })
+      .input("domain", "Domain")
+      .input("parameters", "Parameters")
+      .category("ImmersX/Meshes")
       .metadata(method_metadata(
         "Create finite element space",
         "Create finite element space",

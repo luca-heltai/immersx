@@ -75,7 +75,8 @@ namespace ImmersX::Coral
     coral::register_function(
       operation_id(observable_kind, dim, spacedim, field_kind),
       std::function<Observable(const Field &)>(function))
-      .input("field")
+      .input("field", "Field")
+      .category("ImmersX/Expressions")
       .metadata(field_observable_metadata(
         operation, field_kind, observable_kind, dim, spacedim));
   }
@@ -156,7 +157,8 @@ namespace ImmersX::Coral
     coral::register_function(
       operation_id("test_" + observable_kind, dim, spacedim, field_kind),
       std::function<Expression(const Test &)>(function))
-      .input("expression")
+      .input("expression", "Expression")
+      .category("ImmersX/Expressions")
       .metadata(expression_metadata(operation,
                                     field_kind + " test expression",
                                     "Apply " + observable_kind +
@@ -178,11 +180,11 @@ namespace ImmersX::Coral
                                         field_kind + ">");
     coral::NodeObject::register_output_type<Test>();
     coral::register_function(operation_id("test", dim, spacedim, field_kind),
-                             std::function<Test(const Field &)>(
-                               [](const Field &field) {
-                                 return ImmersX::test(field);
-                               }))
-      .input("field")
+                             [](const Field &field) {
+                               return ImmersX::test(field);
+                             })
+      .input("field", "Field")
+      .category("ImmersX/Expressions")
       .metadata(
         expression_metadata("Test",
                             field_kind + " test expression",
@@ -248,16 +250,14 @@ namespace ImmersX::Coral
                              const int          dim,
                              const int          spacedim)
   {
-    using Scaled = std::decay_t<decltype(std::declval<double>() *
-                                         std::declval<const Expression &>())>;
     coral::register_function(id,
-                             std::function<Scaled(double, const Expression &)>(
-                               [](const double      coefficient,
-                                  const Expression &expression) {
-                                 return coefficient * expression;
-                               }))
-      .input("coefficient")
-      .input("term")
+                             [](const double      coefficient,
+                                const Expression &expression) {
+                               return coefficient * expression;
+                             })
+      .input("coefficient", "Coefficient")
+      .input("term", "Term")
+      .category("ImmersX/Expressions")
       .metadata(expression_metadata(
         "Scale term", variant_name, description, dim, spacedim));
   }
@@ -279,12 +279,12 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<Product>();
     coral::register_function(
       operation_id("nonlinear_product", dim, spacedim, field_kind),
-      std::function<Product(const Gradient &, const Field &)>(
-        [](const Gradient &gradient, const Field &field) {
-          return gradient * field;
-        }))
-      .input("gradient")
-      .input("field")
+      [](const Gradient &gradient, const Field &field) {
+        return gradient * field;
+      })
+      .input("gradient", "Gradient")
+      .input("field", "Field")
+      .category("ImmersX/Expressions")
       .metadata(expression_metadata(
         "Nonlinear product",
         variant_name,

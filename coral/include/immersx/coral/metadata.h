@@ -21,7 +21,6 @@ namespace ImmersX::Coral
     return std::to_string(dim) + "," + std::to_string(spacedim);
   }
 
-
   /** Stable node identity, independent of labels and compiler type names. */
   inline std::string
   operation_id(const std::string &operation,

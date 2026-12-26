@@ -14,12 +14,14 @@
 #include <coral_log.h>
 #include <coral_network.h>
 #include <coral_plugin.h>
+#include <immersx/config.h>
+#include <immersx/coral/applications.h>
 #include <immersx/coral/elasticity.h>
 #include <immersx/coral/fibers.h>
 #include <immersx/coral/fields.h>
-#include <immersx/coral/lifted_poisson.h>
 #include <immersx/coral/linear_execution.h>
 #include <immersx/coral/local_co_refinement.h>
+#include <immersx/coral/register_primitives.h>
 #include <immersx/coral/vtk.h>
 #include <immersx/coral/workflows.h>
 #include <nlohmann/json.hpp>
@@ -47,8 +49,35 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<ImmersX::FieldId>();
     coral::Network::register_node();
   }
+
+  void
+  register_lifted_poisson_types();
   void
   register_lifted_elasticity_operations();
+
+  template <int dim, int spacedim>
+  void
+  register_dimension()
+  {
+#ifdef DEAL_II_WITH_VTK
+    register_vtk_types<dim, spacedim>();
+#endif
+    register_primitive_domain_types<dim, spacedim>();
+    register_finite_element_space_type<dim, spacedim>();
+    register_field_types<dim, spacedim>();
+    register_poisson_types<dim, spacedim>();
+    register_elastic_static_types<dim, spacedim>();
+    register_elastodynamics_types<dim, spacedim>();
+  }
+
+  template <int dim, int spacedim>
+  void
+  register_execution_operations()
+  {
+    register_linear_problem_operations<dim, spacedim>();
+    register_linear_output_handler_types<dim, spacedim>();
+    register_primitive_types<dim, spacedim>();
+  }
 
   template <int spacedim>
   void
@@ -56,63 +85,46 @@ namespace ImmersX::Coral
   {
     register_common_types();
     register_initialize_parameter_types();
-#ifdef DEAL_II_WITH_VTK
-    register_vtk_types<1, spacedim>();
-#endif
-    register_primitive_domain_types<1, spacedim>();
     register_function_types<spacedim>();
-    register_field_types<1, spacedim>();
-    register_poisson_types<1, spacedim>();
-    register_elastic_static_types<1, spacedim>();
-    register_elastodynamics_types<1, spacedim>();
+    register_dimension<1, spacedim>();
     if constexpr (spacedim >= 2)
       {
-#ifdef DEAL_II_WITH_VTK
-        register_vtk_types<2, spacedim>();
-#endif
-        register_primitive_domain_types<2, spacedim>();
-        register_field_types<2, spacedim>();
-        register_poisson_types<2, spacedim>();
-        register_elastic_static_types<2, spacedim>();
-        register_elastodynamics_types<2, spacedim>();
-        if constexpr (spacedim == 2)
-          {
-            register_owned_finite_element_space_types<1, spacedim>();
-            register_linear_problem_operations<1, spacedim>();
-            register_linear_problem_operations<2, spacedim>();
-            register_linear_execution_types();
-            register_primitive_types<2, spacedim>();
-            register_fiber_reinforced_types<2>();
-            register_fiber_reinforced_composition_types<2>();
-#ifdef DEAL_II_WITH_SUNDIALS
-            register_ida_elastodynamics_types();
-#endif
-          }
+        register_dimension<2, spacedim>();
+        register_fiber_reinforced_types<spacedim>();
+        register_fiber_reinforced_composition_types<spacedim>();
       }
-    if constexpr (spacedim >= 3)
-      {
-#ifdef DEAL_II_WITH_VTK
-        register_vtk_types<3, spacedim>();
+#ifdef DEAL_II_WITH_SUNDIALS
+    if constexpr (spacedim == 2)
+      register_ida_elastodynamics_types();
 #endif
-        register_primitive_domain_types<3, spacedim>();
-        register_field_types<3, spacedim>();
-        register_poisson_types<3, spacedim>();
-        register_elastic_static_types<3, spacedim>();
-        register_elastodynamics_types<3, spacedim>();
-        if constexpr (spacedim == 3)
-          {
-            register_coupled_poisson_elasticity_types();
-            register_fiber_reinforced_types<3>();
-            register_fiber_reinforced_composition_types<3>();
-            register_reduced_poisson_types();
-            register_owned_finite_element_space_types<1, spacedim>();
-            register_linear_execution_types<spacedim>();
-            register_lifted_poisson_types();
-            register_primitive_field_operations<1, spacedim>();
-            register_lifted_elasticity_operations();
-          }
+    if constexpr (spacedim == 3)
+      {
+        register_dimension<3, spacedim>();
+        register_coupled_poisson_elasticity_types();
+        register_reduced_poisson_types();
+      }
+    register_linear_execution_types<spacedim>();
+    register_execution_operations<1, spacedim>();
+    if constexpr (spacedim >= 2)
+      register_execution_operations<2, spacedim>();
+    if constexpr (spacedim == 3)
+      {
+        register_execution_operations<3, spacedim>();
+        register_lifted_poisson_types();
+        register_lifted_elasticity_operations();
       }
     register_local_co_refinement_types<spacedim>();
+    register_frequency_problems<spacedim>();
+    if constexpr (spacedim >= 2)
+      register_applications<spacedim>();
+    register_adapters<spacedim>();
+    if constexpr (spacedim == 3)
+      {
+        register_vascular_problems();
+#if defined(IMMERSX_WITH_METRIC_FLOW_X) && defined(DEAL_II_WITH_SUNDIALS)
+        register_metric_flow_x();
+#endif
+      }
   }
 
   template <int spacedim>

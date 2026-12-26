@@ -16,7 +16,6 @@
 #include <immersx/io/utils.h>
 
 #include <filesystem>
-#include <functional>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -108,11 +107,8 @@ namespace ImmersX::Coral
   void
   register_initialize_parameters(std::index_sequence<I...>)
   {
-    using Function = std::function<void(parameter_acceptor_reference<I>...,
-                                        const std::string &)>;
-
-    Function function = [](parameter_acceptor_reference<I>... parameters,
-                           const std::string &file_name) {
+    const auto function = [](parameter_acceptor_reference<I>... parameters,
+                             const std::string &file_name) {
       (static_cast<void>(parameters), ...);
       initialize_parameter_file(file_name);
     };
@@ -121,8 +117,11 @@ namespace ImmersX::Coral
       coral::register_function("ImmersX::initialize_parameters<" +
                                  std::to_string(sizeof...(I)) + ">",
                                function);
-    (registration.input("parameter_" + std::to_string(I + 1)), ...);
-    registration.input("parameter_file").mutex(parameter_acceptor_mutex);
+    (registration.input("parameter_" + std::to_string(I + 1),
+                        "Parameters " + std::to_string(I + 1)),
+     ...);
+    registration.input("parameter_file", "Parameter file")
+      .mutex(parameter_acceptor_mutex);
 
     coral::RegistryMetadata metadata;
     metadata.operation    = "Initialize parameters";
@@ -133,7 +132,7 @@ namespace ImmersX::Coral
     metadata.description =
       "Initialize all live ParameterAcceptor objects from a parameter file.";
 
-    registration.metadata(metadata);
+    registration.metadata(metadata).category("ImmersX/Parameters");
   }
 
   template <std::size_t... Arity>
@@ -152,13 +151,26 @@ namespace ImmersX::Coral
 
   template <typename Parameters>
   void
-  register_parameter_type(const std::string &type_name)
+  register_parameter_type(const std::string &type_name,
+                          const std::string &label)
   {
     static_assert(std::is_base_of_v<dealii::ParameterAcceptor, Parameters>,
                   "Coral parameter types must derive from ParameterAcceptor.");
 
-    coral::register_constructor<Parameters, const std::string &>(type_name)
-      .input("subsection")
+    auto registration = [&] {
+      if constexpr (std::is_constructible_v<Parameters, const std::string &>)
+        return coral::register_constructor<Parameters, const std::string &>(
+          type_name);
+      else
+        return coral::register_constructor<Parameters>(type_name);
+    }();
+    if constexpr (std::is_constructible_v<Parameters, const std::string &>)
+      registration.input("subsection", "Parameter subsection");
+    registration.display_name(label)
+      .description("Declare " + label +
+                   " before initializing the parameter file.")
+      .output("result", label)
+      .category("ImmersX/Parameters")
       .mutex(parameter_acceptor_mutex);
     coral::NodeObject::register_base<Parameters, dealii::ParameterAcceptor>();
   }

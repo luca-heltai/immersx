@@ -3,6 +3,22 @@ cmake_minimum_required(VERSION 3.18)
 set(_immersx_coral_include_dir "${CMAKE_CURRENT_SOURCE_DIR}/include")
 set(_immersx_coral_install_dir "${CMAKE_INSTALL_LIBDIR}/immersx/coral")
 
+function(immersx_native_graph example directory parameters outputs)
+  set(_test "ImmersX.Coral.Graph.${example}${_postfix}")
+  add_test(NAME "${_test}"
+    COMMAND ${CMAKE_COMMAND}
+            -DCORAL_EXECUTABLE=$<TARGET_FILE:coral::coral>
+            -DPLUGIN=$<TARGET_FILE:${_plugin}>
+            -DGRAPH_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/${directory}/${example}.json
+            -DPARAMETERS_SOURCE=${parameters}
+            -DWORKING_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/graph_${example}${_postfix}
+            -DCORAL_LIBRARY_DIRECTORY=${_coral_core_directory}
+            -DEXPECTED_OUTPUTS=${outputs}
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_graph.cmake")
+  set_tests_properties("${_test}" PROPERTIES
+    LABELS "integration;quick;mpi" TIMEOUT 115)
+endfunction()
+
 function(immersx_configure_lifted_poisson_graph input_directory output_directory)
   set(LIFTED_GRAPH_PARAMETERS
     "${input_directory}/lifted_poisson_primitives_3d.prm")
@@ -62,7 +78,13 @@ foreach(_build_type ${_d2_build_types})
   foreach(_spacedim RANGE 1 3)
     set(_plugin "coral_backend_immersx_${_spacedim}${_postfix}")
     add_library(${_plugin} MODULE
-      source/plugin_${_spacedim}d.cc)
+      source/plugin_${_spacedim}d.cc
+      source/adapters.cc
+      source/frequency.cc)
+    target_compile_definitions(${_plugin} PRIVATE IMMERSX_CORAL_SPACEDIM=${_spacedim})
+    if(_spacedim GREATER 1)
+      target_sources(${_plugin} PRIVATE source/applications.cc)
+    endif()
     if(_spacedim EQUAL 2)
       target_sources(${_plugin}
         PRIVATE source/ida_elastodynamics_2d.cc)
@@ -70,7 +92,12 @@ foreach(_build_type ${_d2_build_types})
       target_sources(${_plugin}
         PRIVATE source/coupled_poisson_elasticity_3d.cc
                 source/reduced_poisson_3d.cc
-                source/lifted_elasticity_3d.cc)
+                source/lifted_poisson_3d.cc
+                source/lifted_elasticity_3d.cc
+                source/vascular.cc)
+      if(IMMERSX_WITH_METRIC_FLOW_X AND DEAL_II_WITH_SUNDIALS)
+        target_sources(${_plugin} PRIVATE source/metric_flow_x.cc)
+      endif()
     endif()
 
     target_compile_features(${_plugin} PRIVATE cxx_std_20)
@@ -129,6 +156,8 @@ foreach(_build_type ${_d2_build_types})
                 -DREGISTRY=${_registry}
                 -DSPACEDIM=${_spacedim}
                 -DVTK_AVAILABLE=${_vtk_registry_test}
+                -DSUNDIALS_AVAILABLE=${DEAL_II_WITH_SUNDIALS}
+                -DMETRIC_FLOW_AVAILABLE=${IMMERSX_WITH_METRIC_FLOW_X}
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_registry.cmake")
       set_tests_properties(
         "ImmersX.Coral.Registry.${_spacedim}d${_postfix}"
@@ -187,6 +216,33 @@ foreach(_build_type ${_d2_build_types})
             endforeach()
           endforeach()
         endforeach()
+      endif()
+
+      if(IMMERSX_ENABLE_CORAL_GRAPH_TESTS)
+        set(_examples "${CMAKE_CURRENT_SOURCE_DIR}/examples")
+        if(_spacedim EQUAL 2)
+          immersx_native_graph(dynamic_biot_2d examples
+            "${_examples}/dynamic_biot_2d.prm" "output/biot_balances.csv,output/biot_0.vtu")
+          immersx_native_graph(theta_biot_2d examples
+            "${_examples}/theta_biot_2d.prm" "theta_biot_2d_used.prm,pore_pressure.succeeded")
+          if(DEAL_II_WITH_SUNDIALS)
+            immersx_native_graph(ida_biot_2d examples
+              "${_examples}/ida_biot_2d.prm" "ida_biot_2d_used.prm,pore_pressure.succeeded")
+            immersx_native_graph(kinsol_poisson_2d examples
+              "${_examples}/poisson_2d.prm" "output/poisson_2d.pvd")
+          endif()
+        elseif(_spacedim EQUAL 3)
+          immersx_native_graph(fitted_vessel_3d examples
+            "${_examples}/fitted_vessel_3d.prm" "vessel.msh,diagnostics.json")
+          if(DEAL_II_WITH_VTK AND DEAL_II_GMSH_WITH_API)
+            file(READ "${CMAKE_BINARY_DIR}/data/vascularization/liver_smoke/smoke.prm" _liver)
+            string(REGEX REPLACE "set Output directory = [^\n]+" "set Output directory = result"
+              _liver "${_liver}")
+            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/liver_3d.prm" "${_liver}")
+            immersx_native_graph(liver_3d tests
+              "${CMAKE_CURRENT_BINARY_DIR}/liver_3d.prm" "result/summary.csv")
+          endif()
+        endif()
       endif()
 
       if(IMMERSX_ENABLE_CORAL_GRAPH_TESTS AND _spacedim EQUAL 2)

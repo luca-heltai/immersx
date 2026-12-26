@@ -56,7 +56,8 @@ namespace ImmersX::Coral
 
     const auto parameter_name = "ImmersX::FiniteElementSpaceParameters<" +
                                 dimensions(dim, spacedim) + ">";
-    register_parameter_type<Parameters>(parameter_name);
+    register_parameter_type<Parameters>(parameter_name,
+                                        "Finite element space parameters");
 
     const auto space_name =
       "ImmersX::FiniteElementSpace<" + dimensions(dim, spacedim) + ">";
@@ -76,13 +77,13 @@ namespace ImmersX::Coral
     create_metadata.method_name = "create";
     coral::register_function(
       operation_id("space_from_view", dim, spacedim),
-      std::function<OwnedSpace(const View &, const Parameters &)>(
-        [](const View &view, const Parameters &parameters) {
-          return std::make_shared<Space>(view.distributed_triangulation(),
-                                         parameters);
-        }))
-      .input("source")
-      .input("parameters")
+      [](const View &view, const Parameters &parameters) {
+        return std::make_shared<Space>(view.distributed_triangulation(),
+                                       parameters);
+      })
+      .input("source", "Source")
+      .input("parameters", "Parameters")
+      .category("ImmersX/Spaces")
       .metadata(create_metadata);
 
     coral::RegistryMetadata view_metadata;
@@ -95,11 +96,11 @@ namespace ImmersX::Coral
     view_metadata.class_name  = "FiniteElementSpace";
     view_metadata.method_name = "view";
     coral::register_function(operation_id("space_view", dim, spacedim),
-                             std::function<View(const OwnedSpace &)>(
-                               [](const OwnedSpace &space) {
-                                 return space->view();
-                               }))
-      .input("space")
+                             [](const OwnedSpace &space) {
+                               return space->view();
+                             })
+      .input("space", "Space")
+      .category("ImmersX/Spaces")
       .metadata(view_metadata);
   }
 } // namespace ImmersX::Coral

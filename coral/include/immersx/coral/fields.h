@@ -43,21 +43,19 @@ namespace ImmersX::Coral
     using Field =
       ImmersX::Field<dim, spacedim, dealii::FEValuesExtractors::Scalar>;
 
-    register_finite_element_space_type<dim, spacedim>();
     coral::detail::set_type_alias<Field>(
       "ImmersX::Field<" + dimensions(dim, spacedim) + ",Scalar>");
     coral::NodeObject::register_output_type<Field>();
 
     const auto metadata =
       field_metadata("Scalar field", "Scalar field", dim, spacedim);
-    coral::register_function(
-      operation_id("scalar_field", dim, spacedim),
-      std::function<Field(const Space &, const std::string &)>(
-        [](const Space &space, const std::string &name) {
-          return ImmersX::scalar_field(space, name);
-        }))
-      .input("space")
-      .input("name")
+    coral::register_function(operation_id("scalar_field", dim, spacedim),
+                             [](const Space &space, const std::string &name) {
+                               return ImmersX::scalar_field(space, name);
+                             })
+      .input("space", "Space")
+      .input("name", "Name")
+      .category("ImmersX/Fields")
       .metadata(metadata);
 
     coral::RegistryMetadata registered_metadata = method_metadata(
@@ -70,16 +68,15 @@ namespace ImmersX::Coral
       "field");
     coral::register_function(
       operation_id("registered_scalar_field", dim, spacedim),
-      std::function<
-        Field(const Space &, const ImmersX::FieldId &, const std::string &)>(
-        [](const Space            &space,
-           const ImmersX::FieldId &id,
-           const std::string      &name) {
-          return space.field(id, name, dealii::FEValuesExtractors::Scalar(0));
-        }))
-      .input("space")
-      .input("field")
-      .input("name")
+      [](const Space            &space,
+         const ImmersX::FieldId &id,
+         const std::string      &name) {
+        return space.field(id, name, dealii::FEValuesExtractors::Scalar(0));
+      })
+      .input("space", "Space")
+      .input("field", "Field")
+      .input("name", "Name")
+      .category("ImmersX/Fields")
       .metadata(registered_metadata);
   }
 
@@ -91,21 +88,19 @@ namespace ImmersX::Coral
     using Field =
       ImmersX::Field<dim, spacedim, dealii::FEValuesExtractors::Vector>;
 
-    register_finite_element_space_type<dim, spacedim>();
     coral::detail::set_type_alias<Field>(
       "ImmersX::Field<" + dimensions(dim, spacedim) + ",Vector>");
     coral::NodeObject::register_output_type<Field>();
 
     const auto metadata =
       field_metadata("Vector field", "Vector field", dim, spacedim);
-    coral::register_function(
-      operation_id("vector_field", dim, spacedim),
-      std::function<Field(const Space &, const std::string &)>(
-        [](const Space &space, const std::string &name) {
-          return ImmersX::vector_field(space, name);
-        }))
-      .input("space")
-      .input("name")
+    coral::register_function(operation_id("vector_field", dim, spacedim),
+                             [](const Space &space, const std::string &name) {
+                               return ImmersX::vector_field(space, name);
+                             })
+      .input("space", "Space")
+      .input("name", "Name")
+      .category("ImmersX/Fields")
       .metadata(metadata);
   }
 
@@ -137,9 +132,9 @@ namespace ImmersX::Coral
 
     coral::register_function(
       operation_id("boundary_conditions", dim, spacedim, field_kind),
-      std::function<Conditions(const Field &)>(
-        [](const Field &field) { return Conditions(field); }))
-      .input("field")
+      [](const Field &field) { return Conditions(field); })
+      .input("field", "Field")
+      .category("ImmersX/Fields")
       .metadata(
         boundary_condition_metadata("Boundary conditions",
                                     field_kind + " field",
@@ -149,13 +144,13 @@ namespace ImmersX::Coral
                                     spacedim));
     coral::register_function(
       operation_id("apply_boundary_conditions", dim, spacedim, field_kind),
-      std::function<Field(const Conditions &, const Field &)>(
-        [](const Conditions &conditions, const Field &field) {
-          conditions.update(0.);
-          return field;
-        }))
-      .input("conditions")
-      .input("field")
+      [](const Conditions &conditions, const Field &field) {
+        conditions.update(0.);
+        return field;
+      })
+      .input("conditions", "Conditions")
+      .input("field", "Field")
+      .category("ImmersX/Fields")
       .metadata(boundary_condition_metadata(
         "Apply boundary conditions",
         field_kind + " field",
@@ -173,20 +168,19 @@ namespace ImmersX::Coral
     coral::detail::set_type_alias<Conditions>("ImmersX::BoundaryConditions<" +
                                               dimensions(dim, spacedim) + ">");
     coral::NodeObject::register_output_type<Conditions>();
-    coral::register_function(
-      operation_id("dirichlet", dim, spacedim),
-      std::function<
-        Conditions(const Conditions &, const unsigned int, const Function &)>(
-        [](const Conditions  &conditions,
-           const unsigned int boundary_id,
-           const Function    &function) {
-          auto result = conditions;
-          result.add_dirichlet(boundary_id, function.value);
-          return result;
-        }))
-      .input("conditions")
-      .input("boundary_id")
-      .input("function")
+    coral::register_function(operation_id("dirichlet", dim, spacedim),
+                             [](const Conditions  &conditions,
+                                const unsigned int boundary_id,
+                                const Function    &function) {
+                               auto result = conditions;
+                               result.add_dirichlet(boundary_id,
+                                                    function.value);
+                               return result;
+                             })
+      .input("conditions", "Conditions")
+      .input("boundary_id", "Boundary id")
+      .input("function", "Function")
+      .category("ImmersX/Fields")
       .metadata(boundary_condition_metadata(
         "Dirichlet boundary condition",
         "Scalar or vector field",

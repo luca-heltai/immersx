@@ -33,16 +33,8 @@ namespace ImmersX::Coral
     using Adapter           = LinearAdapterFor<dim, spacedim>;
     using Problem           = ImmersX::PoissonSolver<dim, spacedim>;
     using Fields            = ImmersX::PoissonFields<dim, spacedim>;
-    using SolutionField     = typename Fields::ScalarField;
     using ProblemHandleType = ImmersX::ProblemHandle<Adapter, Fields>;
     using AdapterHandle     = std::shared_ptr<Adapter>;
-    using Vector            = ImmersXLA::MPI::Vector;
-
-    coral::detail::set_type_alias<Adapter>("ImmersX::LinearAdapter<2>");
-    coral::detail::set_type_alias<AdapterHandle>("ImmersX::LinearExecution");
-    coral::detail::set_type_alias<Vector>("ImmersX::LinearFieldVector");
-    coral::NodeObject::register_output_type<AdapterHandle>();
-    coral::NodeObject::register_output_type<Vector>();
     const auto handle_name =
       "ImmersX::LinearProblemHandle<" + dimensions(dim, spacedim) + ">";
     coral::detail::set_type_alias<ProblemHandleType>(handle_name);
@@ -56,18 +48,16 @@ namespace ImmersX::Coral
       "Add a generic assembled Problem to a LinearAdapter.";
     add_metadata.class_name  = "LinearExecution";
     add_metadata.method_name = "add_problem";
-    coral::register_function(
-      operation_id("add_poisson", dim, spacedim),
-      std::function<ProblemHandleType(
-        AdapterHandle &, const Problem &, const std::string &)>(
-        [](AdapterHandle     &adapter,
-           const Problem     &problem,
-           const std::string &prefix) {
-          return (*adapter).add(problem, prefix);
-        }))
-      .input("adapter")
-      .input("problem")
-      .input("prefix")
+    coral::register_function(operation_id("add_poisson", dim, spacedim),
+                             [](AdapterHandle     &adapter,
+                                const Problem     &problem,
+                                const std::string &prefix) {
+                               return adapter->add(problem, prefix);
+                             })
+      .input("adapter", "Adapter")
+      .input("problem", "Problem")
+      .input("prefix", "Prefix")
+      .category("ImmersX/Linear execution")
       .metadata(add_metadata);
 
     coral::RegistryMetadata field_metadata;
@@ -79,22 +69,26 @@ namespace ImmersX::Coral
       "Return the semantic solution field registered by a Problem handle.";
     field_metadata.class_name  = "PoissonProblem";
     field_metadata.method_name = "solution_field";
-    coral::register_function(
-      operation_id("solution_field", dim, spacedim),
-      std::function<SolutionField(const ProblemHandleType &)>(
-        [](const ProblemHandleType &handle) {
-          return handle.fields().solution;
-        }))
-      .input("handle")
+    coral::register_function(operation_id("solution_field", dim, spacedim),
+                             [](const ProblemHandleType &handle) {
+                               return handle.fields().solution;
+                             })
+      .input("handle", "Handle")
+      .category("ImmersX/Linear execution")
       .metadata(field_metadata);
 
-    coral::register_method(poisson_name<dim, spacedim>() + "::set_solution",
+    coral::register_method(operation_id("Poisson", dim, spacedim) +
+                             "::set_solution",
                            &Problem::set_solution)
-      .receiver("problem")
-      .input("solution");
+      .receiver("problem", "Problem")
+      .input("solution", "Solution")
+      .display_name("Set Poisson solution")
+      .description(
+        "Distribute constraints and update ghost values from an external solution.")
+      .category("ImmersX/Poisson");
   }
 
-  template <int spacedim = 2>
+  template <int spacedim>
   inline void
   register_linear_execution_types()
   {
@@ -125,10 +119,6 @@ namespace ImmersX::Coral
     coral::detail::set_type_alias<ConstraintHandle>(
       "ImmersX::LinearConstraintHandle");
 
-    using ConstraintFactory = std::function<
-      Constraint(const BulkField &, const LineField &, const LineField &)>;
-    using AddConstraintFactory = std::function<ConstraintHandle(
-      AdapterHandle &, const Constraint &, const std::string &)>;
     coral::NodeObject::register_output_type<AdapterHandle>();
     coral::NodeObject::register_output_type<FieldVector>();
     coral::NodeObject::register_output_type<GlobalVector>();
@@ -136,11 +126,9 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<ConstraintHandle>();
 
     register_parameter_type<AdapterParameters>(
-      "ImmersX::LinearAdapterParameters");
+      "ImmersX::LinearAdapterParameters", "Linear solver parameters");
     register_parameter_type<ImmersX::OutputHandlerParameters>(
-      "ImmersX::OutputHandlerParameters");
-    register_linear_output_handler_types<1, spacedim>();
-    register_linear_output_handler_types<spacedim, spacedim>();
+      "ImmersX::OutputHandlerParameters", "Output parameters");
 
     coral::RegistryMetadata adapter_metadata;
     adapter_metadata.operation    = "Create linear execution";
@@ -150,13 +138,13 @@ namespace ImmersX::Coral
       "Create the generic execution adapter for a composed linear system.";
     adapter_metadata.class_name  = "LinearExecution";
     adapter_metadata.method_name = "create";
-    coral::register_function(
-      "ImmersX::create_linear_execution",
-      std::function<AdapterHandle(const AdapterParameters &)>(
-        [](const AdapterParameters &parameters) {
-          return std::make_shared<Adapter>(parameters, MPI_COMM_WORLD);
-        }))
-      .input("parameters")
+    coral::register_function("ImmersX::create_linear_execution",
+                             [](const AdapterParameters &parameters) {
+                               return std::make_shared<Adapter>(parameters,
+                                                                MPI_COMM_WORLD);
+                             })
+      .input("parameters", "Parameters")
+      .category("ImmersX/Linear execution")
       .metadata(adapter_metadata);
 
     coral::RegistryMetadata constraint_metadata;
@@ -168,15 +156,16 @@ namespace ImmersX::Coral
     constraint_metadata.class_name  = "Constraint";
     constraint_metadata.method_name = "continuity";
     coral::register_function("ImmersX::continuity_constraint",
-                             ConstraintFactory([](const BulkField &bulk,
-                                                  const LineField &line,
-                                                  const LineField &multiplier) {
+                             [](const BulkField &bulk,
+                                const LineField &line,
+                                const LineField &multiplier) {
                                return ImmersX::make_continuity_constraint(
                                  bulk, line, multiplier);
-                             }))
-      .input("left_field")
-      .input("right_field")
-      .input("multiplier_field")
+                             })
+      .input("left_field", "Left field")
+      .input("right_field", "Right field")
+      .input("multiplier_field", "Multiplier field")
+      .category("ImmersX/Linear execution")
       .metadata(constraint_metadata);
 
     coral::RegistryMetadata constraint_add_metadata;
@@ -188,15 +177,15 @@ namespace ImmersX::Coral
     constraint_add_metadata.class_name  = "LinearExecution";
     constraint_add_metadata.method_name = "add_constraint";
     coral::register_function("ImmersX::add_constraint",
-                             AddConstraintFactory(
-                               [](AdapterHandle     &adapter,
-                                  const Constraint  &constraint,
-                                  const std::string &prefix) {
-                                 return (*adapter).add(constraint, prefix);
-                               }))
-      .input("adapter")
-      .input("constraint")
-      .input("prefix")
+                             [](AdapterHandle     &adapter,
+                                const Constraint  &constraint,
+                                const std::string &prefix) {
+                               return adapter->add(constraint, prefix);
+                             })
+      .input("adapter", "Adapter")
+      .input("constraint", "Constraint")
+      .input("prefix", "Prefix")
+      .category("ImmersX/Linear execution")
       .metadata(constraint_add_metadata);
 
     coral::RegistryMetadata multiplier_metadata;
@@ -208,11 +197,11 @@ namespace ImmersX::Coral
     multiplier_metadata.class_name  = "Constraint";
     multiplier_metadata.method_name = "multiplier_field";
     coral::register_function("ImmersX::multiplier_field",
-                             std::function<LineField(const ConstraintHandle &)>(
-                               [](const ConstraintHandle &handle) {
-                                 return handle.fields().multiplier;
-                               }))
-      .input("handle")
+                             [](const ConstraintHandle &handle) {
+                               return handle.fields().multiplier;
+                             })
+      .input("handle", "Handle")
+      .category("ImmersX/Linear execution")
       .metadata(multiplier_metadata);
 
     coral::RegistryMetadata state_metadata;
@@ -224,11 +213,11 @@ namespace ImmersX::Coral
     state_metadata.class_name  = "LinearExecution";
     state_metadata.method_name = "create_state";
     coral::register_function("ImmersX::create_linear_state",
-                             std::function<GlobalVector(const AdapterHandle &)>(
-                               [](const AdapterHandle &adapter) {
-                                 return adapter->make_state();
-                               }))
-      .input("adapter")
+                             [](const AdapterHandle &adapter) {
+                               return adapter->make_state();
+                             })
+      .input("adapter", "Adapter")
+      .category("ImmersX/Linear execution")
       .metadata(state_metadata);
 
     coral::RegistryMetadata field_value_metadata;
@@ -239,28 +228,24 @@ namespace ImmersX::Coral
       "Extract one semantic field vector from an execution state.";
     field_value_metadata.class_name  = "LinearExecution";
     field_value_metadata.method_name = "field";
-    coral::register_function(
-      "ImmersX::field_values",
-      std::function<FieldVector(
-        const AdapterHandle &, const GlobalVector &, const ImmersX::FieldId &)>(
-        [](const AdapterHandle    &adapter,
-           const GlobalVector     &state,
-           const ImmersX::FieldId &field) {
-          return adapter->field(state, field);
-        }))
-      .input("adapter")
-      .input("state")
-      .input("field")
+    coral::register_function("ImmersX::field_values",
+                             [](const AdapterHandle    &adapter,
+                                const GlobalVector     &state,
+                                const ImmersX::FieldId &field) {
+                               return adapter->field(state, field);
+                             })
+      .input("adapter", "Adapter")
+      .input("state", "State")
+      .input("field", "Field")
+      .category("ImmersX/Linear execution")
       .metadata(field_value_metadata);
 
-    coral::register_function(
-      "ImmersX::solve_linear_state",
-      std::function<void(const AdapterHandle &, GlobalVector &)>(
-        [](const AdapterHandle &adapter, GlobalVector &state) {
-          adapter->solve(state);
-        }))
-      .input("adapter")
-      .input("state")
+    coral::register_function("ImmersX::solve_linear_state",
+                             [](const AdapterHandle &adapter,
+                                GlobalVector &state) { adapter->solve(state); })
+      .input("adapter", "Adapter")
+      .input("state", "State")
+      .category("ImmersX/Linear execution")
       .metadata(method_metadata("Solve linear state",
                                 "Solve",
                                 "LinearAdapter",
@@ -268,18 +253,16 @@ namespace ImmersX::Coral
                                 "LinearExecution",
                                 "solve"));
 
-    coral::register_function(
-      "ImmersX::evaluate_residual",
-      std::function<
-        void(const AdapterHandle &, const GlobalVector &, GlobalVector &)>(
-        [](const AdapterHandle &adapter,
-           const GlobalVector  &state,
-           GlobalVector        &residual) {
-          adapter->evaluate_residual(state, residual);
-        }))
-      .input("adapter")
-      .input("state")
-      .input("residual")
+    coral::register_function("ImmersX::evaluate_residual",
+                             [](const AdapterHandle &adapter,
+                                const GlobalVector  &state,
+                                GlobalVector        &residual) {
+                               adapter->evaluate_residual(state, residual);
+                             })
+      .input("adapter", "Adapter")
+      .input("state", "State")
+      .input("residual", "Residual")
+      .category("ImmersX/Linear execution")
       .metadata(method_metadata("Evaluate linear residual",
                                 "Evaluate residual",
                                 "LinearAdapter",
@@ -288,11 +271,11 @@ namespace ImmersX::Coral
                                 "evaluate_residual"));
 
     coral::register_function("ImmersX::state_norm",
-                             std::function<double(const GlobalVector &)>(
-                               [](const GlobalVector &vector) {
-                                 return vector.l2_norm();
-                               }))
-      .input("vector")
+                             [](const GlobalVector &vector) {
+                               return vector.l2_norm();
+                             })
+      .input("vector", "Vector")
+      .category("ImmersX/Linear execution")
       .metadata(method_metadata("Linear state norm",
                                 "State norm",
                                 "Global block vector",
@@ -300,11 +283,11 @@ namespace ImmersX::Coral
                                 "LinearState",
                                 "norm"));
 
-    coral::register_function(
-      "ImmersX::assert_finite_below",
-      std::function<void(const double &, const double &)>(&assert_finite_below))
-      .input("value")
-      .input("limit")
+    coral::register_function("ImmersX::assert_finite_below",
+                             &assert_finite_below)
+      .input("value", "Value")
+      .input("limit", "Limit")
+      .category("ImmersX/Linear execution")
       .metadata(
         method_metadata("Assert finite below",
                         "Assert finite below",

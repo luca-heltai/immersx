@@ -39,10 +39,7 @@ namespace ImmersX::Coral
       std::declval<const TestGradientExpression &>()))>;
     using ParsedRhs              = ImmersX::Function<spacedim>;
     using KnownSource            = ImmersX::KnownSource<double, spacedim>;
-    using ParsedWeakTerm         = std::decay_t<
-      decltype(ImmersX::known_term(std::declval<const KnownSource &>(),
-                                   std::declval<const TestExpression &>()))>;
-    using FrozenSource = std::decay_t<
+    using FrozenSource           = std::decay_t<
       decltype(ImmersX::frozen(std::declval<const ScalarField &>(),
                                std::declval<const FieldVector &>()))>;
     using StaticWeakTerm = std::decay_t<
@@ -68,38 +65,24 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<Weak>();
     coral::NodeObject::register_output_type<StaticWeakTerm>();
 
-    using WeakFactory =
-      std::function<Weak(const Gradient &, const TestGradientExpression &)>;
-    using AddWeakFactory =
-      std::function<void(AdapterHandle &, const Weak &, const std::string &)>;
-    using StaticWeakFactory = std::function<StaticWeakTerm(
-      const typename ImmersX::Domain<dim, spacedim>::ImportedFields::FieldView
-        &,
-      const TestExpression &)>;
-    using ParsedWeakFactory =
-      std::function<ParsedWeakTerm(const ParsedRhs &, const TestExpression &)>;
-    using AddStaticWeakFactory = std::function<
-      void(AdapterHandle &, const StaticWeakTerm &, const std::string &)>;
-
     coral::register_function(
       operation_id("register_field", dim, spacedim, "Scalar"),
-      std::function<
-        ScalarField(AdapterHandle &, const ScalarField &, const std::string &)>(
-        [](AdapterHandle     &adapter,
-           const ScalarField &field,
-           const std::string &prefix) {
-          const auto registered_field =
-            (*adapter).add(ImmersX::algebraic_field(field), prefix).fields();
-          (*adapter).add_preconditioner(
-            registered_field.id(),
-            [](const auto &linearized_matrix, const auto &reinit_vector) {
-              return make_amg_preconditioner(linearized_matrix, reinit_vector);
-            });
-          return registered_field;
-        }))
-      .input("adapter")
-      .input("field")
-      .input("prefix")
+      [](AdapterHandle     &adapter,
+         const ScalarField &field,
+         const std::string &prefix) {
+        const auto registered_field =
+          adapter->add(ImmersX::algebraic_field(field), prefix).fields();
+        adapter->add_preconditioner(
+          registered_field.id(),
+          [](const auto &linearized_matrix, const auto &reinit_vector) {
+            return make_amg_preconditioner(linearized_matrix, reinit_vector);
+          });
+        return registered_field;
+      })
+      .input("adapter", "Adapter")
+      .input("field", "Field")
+      .input("prefix", "Prefix")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         "Register algebraic field",
         "Register algebraic field",
@@ -111,37 +94,35 @@ namespace ImmersX::Coral
 
     coral::register_function(
       operation_id("add_scalar_robin", dim, spacedim),
-      std::function<void(AdapterHandle &,
-                         const ScalarField &,
-                         const PoissonParameters<dim, spacedim> &)>(
-        [](AdapterHandle                          &adapter,
-           const ScalarField                      &field,
-           const PoissonParameters<dim, spacedim> &parameters) {
-          robin_detail::assert_disjoint_boundary_ids(
-            parameters.robin_ids,
-            parameters.dirichlet_ids,
-            std::set<dealii::types::boundary_id>{},
-            field.space().mpi_communicator());
-          parameters.robin_coefficient.set_time(0.);
-          parameters.robin_rhs.set_time(0.);
-          const std::set<dealii::types::boundary_id> ids(
-            parameters.robin_ids.begin(), parameters.robin_ids.end());
-          adapter->add(
-            robin_boundary_term(
-              field,
-              ids,
-              [&parameters](const auto) -> const dealii::Function<spacedim> & {
-                return parameters.robin_coefficient;
-              },
-              [&parameters](const auto) -> const dealii::Function<spacedim> & {
-                return parameters.robin_rhs;
-              },
-              [](const auto) { return 1.; }),
-            "robin");
-        }))
-      .input("adapter")
-      .input("field")
-      .input("parameters")
+      [](AdapterHandle                          &adapter,
+         const ScalarField                      &field,
+         const PoissonParameters<dim, spacedim> &parameters) {
+        robin_detail::assert_disjoint_boundary_ids(
+          parameters.robin_ids,
+          parameters.dirichlet_ids,
+          std::set<dealii::types::boundary_id>{},
+          field.space().mpi_communicator());
+        parameters.robin_coefficient.set_time(0.);
+        parameters.robin_rhs.set_time(0.);
+        const std::set<dealii::types::boundary_id> ids(
+          parameters.robin_ids.begin(), parameters.robin_ids.end());
+        adapter->add(
+          robin_boundary_term(
+            field,
+            ids,
+            [&parameters](const auto) -> const dealii::Function<spacedim> & {
+              return parameters.robin_coefficient;
+            },
+            [&parameters](const auto) -> const dealii::Function<spacedim> & {
+              return parameters.robin_rhs;
+            },
+            [](const auto) { return 1.; }),
+          "robin");
+      })
+      .input("adapter", "Adapter")
+      .input("field", "Field")
+      .input("parameters", "Parameters")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         "Add scalar Robin boundary",
         "Add scalar Robin boundary",
@@ -150,14 +131,15 @@ namespace ImmersX::Coral
         "LinearExecution",
         "add_robin"));
 
-    coral::register_function(
-      operation_id("gradient_term", dim, spacedim),
-      WeakFactory([](const Gradient               &gradient,
-                     const TestGradientExpression &test_gradient) {
-        return ImmersX::weak_term(gradient, test_gradient);
-      }))
-      .input("trial_gradient")
-      .input("test_gradient")
+    coral::register_function(operation_id("gradient_term", dim, spacedim),
+                             [](const Gradient               &gradient,
+                                const TestGradientExpression &test_gradient) {
+                               return ImmersX::weak_term(gradient,
+                                                         test_gradient);
+                             })
+      .input("trial_gradient", "Trial gradient")
+      .input("test_gradient", "Test gradient")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata("Weak term",
                                 "Weak term",
                                 "Scalar gradient / scalar test expression. " +
@@ -168,21 +150,21 @@ namespace ImmersX::Coral
 
     coral::register_function(
       operation_id("parsed_term", dim, spacedim),
-      ParsedWeakFactory(
-        [](const ParsedRhs &rhs, const TestExpression &test_expression) {
-          AssertThrow(rhs.value != nullptr,
-                      dealii::ExcMessage(
-                        "A parsed RHS must contain a function."));
-          const auto  function = rhs.value;
-          KnownSource source(
-            [function](const typename KnownSource::Context &context) {
-              ImmersX::detail::set_function_time(*function, context.time);
-              return function->value(context.point);
-            });
-          return ImmersX::known_term(source, test_expression);
-        }))
-      .input("rhs")
-      .input("test")
+      [](const ParsedRhs &rhs, const TestExpression &test_expression) {
+        AssertThrow(rhs.value != nullptr,
+                    dealii::ExcMessage(
+                      "A parsed RHS must contain a function."));
+        const auto  function = rhs.value;
+        KnownSource source(
+          [function](const typename KnownSource::Context &context) {
+            ImmersX::detail::set_function_time(*function, context.time);
+            return function->value(context.point);
+          });
+        return ImmersX::known_term(source, test_expression);
+      })
+      .input("rhs", "Right-hand side")
+      .input("test", "Test")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         "Weak term",
         "Weak term",
@@ -194,14 +176,17 @@ namespace ImmersX::Coral
 
     coral::register_function(
       operation_id("static_term", dim, spacedim),
-      StaticWeakFactory(
-        [](const auto &rhs, const TestExpression &test_expression) {
-          return ImmersX::weak_term(ImmersX::frozen(rhs.field(),
-                                                    rhs.coefficients()),
-                                    test_expression);
-        }))
-      .input("rhs")
-      .input("test")
+      [](
+        const typename ImmersX::Domain<dim, spacedim>::ImportedFields::FieldView
+                             &rhs,
+        const TestExpression &test_expression) {
+        return ImmersX::weak_term(ImmersX::frozen(rhs.field(),
+                                                  rhs.coefficients()),
+                                  test_expression);
+      })
+      .input("rhs", "Right-hand side")
+      .input("test", "Test")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         "Weak term",
         "Weak term",
@@ -212,14 +197,15 @@ namespace ImmersX::Coral
         "create"));
 
     coral::register_function(operation_id("add_gradient_term", dim, spacedim),
-                             AddWeakFactory([](AdapterHandle     &adapter,
-                                               const Weak        &weak,
-                                               const std::string &prefix) {
-                               (*adapter).add(weak, prefix);
-                             }))
-      .input("adapter")
-      .input("term")
-      .input("prefix")
+                             [](AdapterHandle     &adapter,
+                                const Weak        &weak,
+                                const std::string &prefix) {
+                               adapter->add(weak, prefix);
+                             })
+      .input("adapter", "Adapter")
+      .input("term", "Term")
+      .input("prefix", "Prefix")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata("Add weak term to linear execution",
                                 "Add weak term",
                                 "LinearAdapter",
@@ -228,15 +214,15 @@ namespace ImmersX::Coral
                                 "add_weak_term"));
 
     coral::register_function(operation_id("add_static_term", dim, spacedim),
-                             AddStaticWeakFactory(
-                               [](AdapterHandle        &adapter,
-                                  const StaticWeakTerm &term,
-                                  const std::string    &prefix) {
-                                 (*adapter).add(term, prefix);
-                               }))
-      .input("adapter")
-      .input("term")
-      .input("prefix")
+                             [](AdapterHandle        &adapter,
+                                const StaticWeakTerm &term,
+                                const std::string    &prefix) {
+                               adapter->add(term, prefix);
+                             })
+      .input("adapter", "Adapter")
+      .input("term", "Term")
+      .input("prefix", "Prefix")
+      .category("ImmersX/Weak terms")
       .metadata(
         method_metadata("Add weak term to linear execution",
                         "Add weak term",
@@ -249,18 +235,15 @@ namespace ImmersX::Coral
       ImmersX::Field<dim, spacedim, dealii::FEValuesExtractors::Vector>;
     coral::register_function(
       operation_id("register_field", dim, spacedim, "Vector"),
-      std::function<
-        VectorField(AdapterHandle &, const VectorField &, const std::string &)>(
-        [](AdapterHandle     &adapter,
-           const VectorField &field,
-           const std::string &prefix) {
-          return (*adapter)
-            .add(ImmersX::algebraic_field(field), prefix)
-            .fields();
-        }))
-      .input("adapter")
-      .input("field")
-      .input("prefix")
+      [](AdapterHandle     &adapter,
+         const VectorField &field,
+         const std::string &prefix) {
+        return adapter->add(ImmersX::algebraic_field(field), prefix).fields();
+      })
+      .input("adapter", "Adapter")
+      .input("field", "Field")
+      .input("prefix", "Prefix")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         "Register algebraic field",
         "Register algebraic field",

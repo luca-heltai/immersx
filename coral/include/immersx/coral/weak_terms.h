@@ -70,10 +70,7 @@ namespace ImmersX::Coral
     coral::detail::set_type_alias<Term>("ImmersX::KnownTerm<" +
                                         dimensions(dim, spacedim) + "," +
                                         field_kind + ">");
-    using TermFactory = std::function<Term(const Source &, const Test &)>;
-    using BoundaryTermFactory = std::function<Term(const Term &, unsigned int)>;
-    using AddTermFactory =
-      std::function<void(AdapterHandle &, const Term &, const std::string &)>;
+
     coral::NodeObject::register_output_type<Source>();
     coral::NodeObject::register_output_type<Term>();
 
@@ -81,10 +78,11 @@ namespace ImmersX::Coral
       coral::register_function(
         "ImmersX::known_source<" + std::to_string(spacedim) + "," + field_kind +
           ">",
-        std::function<Source(const Function &)>([](const Function &function) {
+        [](const Function &function) {
           return known_source_from_function<spacedim, Value>(function);
-        }))
-        .input("function")
+        })
+        .input("function", "Function")
+        .category("ImmersX/Weak terms")
         .metadata(method_metadata(
           operation_prefix + "Known source",
           "Known source",
@@ -95,11 +93,12 @@ namespace ImmersX::Coral
 
     coral::register_function(
       operation_id("known_term", dim, spacedim, field_kind),
-      TermFactory([](const Source &source, const Test &test_expression) {
+      [](const Source &source, const Test &test_expression) {
         return ImmersX::known_term(source, test_expression);
-      }))
-      .input("source")
-      .input("test")
+      })
+      .input("source", "Source")
+      .input("test", "Test")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         operation_prefix + "Known term",
         "Known term",
@@ -110,11 +109,12 @@ namespace ImmersX::Coral
 
     coral::register_function(
       operation_id("boundary_known_term", dim, spacedim, field_kind),
-      BoundaryTermFactory([](const Term &term, const unsigned int boundary_id) {
+      [](const Term &term, const unsigned int boundary_id) {
         return term.on_boundary(boundary_id);
-      }))
-      .input("term")
-      .input("boundary_id")
+      })
+      .input("term", "Term")
+      .input("boundary_id", "Boundary id")
+      .category("ImmersX/Weak terms")
       .metadata(
         method_metadata(operation_prefix + "Boundary known term",
                         "Boundary known term",
@@ -125,13 +125,13 @@ namespace ImmersX::Coral
 
     coral::register_function(
       operation_id("add_known_term", dim, spacedim, field_kind),
-      AddTermFactory(
-        [](AdapterHandle     &adapter,
-           const Term        &term,
-           const std::string &prefix) { (*adapter).add(term, prefix); }))
-      .input("adapter")
-      .input("term")
-      .input("prefix")
+      [](AdapterHandle &adapter, const Term &term, const std::string &prefix) {
+        adapter->add(term, prefix);
+      })
+      .input("adapter", "Adapter")
+      .input("term", "Term")
+      .input("prefix", "Prefix")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         operation_prefix + "Add known term to linear execution",
         "Add known term",
@@ -176,25 +176,15 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<SymmetricGradientWeak>();
     coral::NodeObject::register_output_type<DivergenceWeak>();
 
-    using SymmetricGradientFactory =
-      std::function<SymmetricGradientWeak(const SymmetricGradient &,
-                                          const TestSymmetricGradient &)>;
-    using DivergenceFactory =
-      std::function<DivergenceWeak(const Divergence &, const TestDivergence &)>;
-    using AddSymmetricGradientFactory = std::function<void(
-      AdapterHandle &, const SymmetricGradientWeak &, const std::string &)>;
-    using AddDivergenceFactory        = std::function<
-      void(AdapterHandle &, const DivergenceWeak &, const std::string &)>;
-
     coral::register_function(
       operation_id("symmetric_gradient_term", dim, spacedim),
-      SymmetricGradientFactory(
-        [](const SymmetricGradient     &trial,
-           const TestSymmetricGradient &test_expression) {
-          return ImmersX::weak_term(trial, test_expression);
-        }))
-      .input("trial")
-      .input("test")
+      [](const SymmetricGradient     &trial,
+         const TestSymmetricGradient &test_expression) {
+        return ImmersX::weak_term(trial, test_expression);
+      })
+      .input("trial", "Trial")
+      .input("test", "Test")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         "Weak term",
         "Weak term",
@@ -203,14 +193,15 @@ namespace ImmersX::Coral
         "weak term.",
         "WeakTerm",
         "create"));
-    coral::register_function(
-      operation_id("divergence_term", dim, spacedim),
-      DivergenceFactory(
-        [](const Divergence &trial, const TestDivergence &test_expression) {
-          return ImmersX::weak_term(trial, test_expression);
-        }))
-      .input("trial")
-      .input("test")
+    coral::register_function(operation_id("divergence_term", dim, spacedim),
+                             [](const Divergence     &trial,
+                                const TestDivergence &test_expression) {
+                               return ImmersX::weak_term(trial,
+                                                         test_expression);
+                             })
+      .input("trial", "Trial")
+      .input("test", "Test")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         "Weak term",
         "Weak term",
@@ -222,13 +213,13 @@ namespace ImmersX::Coral
 
     coral::register_function(
       operation_id("add_symmetric_gradient_term", dim, spacedim),
-      AddSymmetricGradientFactory(
-        [](AdapterHandle               &adapter,
-           const SymmetricGradientWeak &term,
-           const std::string &prefix) { (*adapter).add(term, prefix); }))
-      .input("adapter")
-      .input("term")
-      .input("prefix")
+      [](AdapterHandle               &adapter,
+         const SymmetricGradientWeak &term,
+         const std::string           &prefix) { adapter->add(term, prefix); })
+      .input("adapter", "Adapter")
+      .input("term", "Term")
+      .input("prefix", "Prefix")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         "Add weak term to linear execution",
         "Add weak term",
@@ -237,15 +228,15 @@ namespace ImmersX::Coral
         "LinearExecution",
         "add_weak_term"));
     coral::register_function(operation_id("add_divergence_term", dim, spacedim),
-                             AddDivergenceFactory(
-                               [](AdapterHandle        &adapter,
-                                  const DivergenceWeak &term,
-                                  const std::string    &prefix) {
-                                 (*adapter).add(term, prefix);
-                               }))
-      .input("adapter")
-      .input("term")
-      .input("prefix")
+                             [](AdapterHandle        &adapter,
+                                const DivergenceWeak &term,
+                                const std::string    &prefix) {
+                               adapter->add(term, prefix);
+                             })
+      .input("adapter", "Adapter")
+      .input("term", "Term")
+      .input("prefix", "Prefix")
+      .category("ImmersX/Weak terms")
       .metadata(method_metadata(
         "Add weak term to linear execution",
         "Add weak term",

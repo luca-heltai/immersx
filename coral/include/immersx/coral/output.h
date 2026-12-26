@@ -25,7 +25,6 @@ namespace entt
 }
 #endif
 
-
 namespace ImmersX::Coral
 {
   template <int dim, int spacedim>
@@ -72,10 +71,7 @@ namespace ImmersX::Coral
   void
   register_linear_output_handler_types()
   {
-    using Adapter       = LinearAdapterFor<dim, spacedim>;
-    using AdapterHandle = std::shared_ptr<Adapter>;
     using FieldVector   = ImmersXLA::MPI::Vector;
-    using GlobalVector  = ImmersXLA::MPI::BlockVector;
     using Parameters    = ImmersX::OutputHandlerParameters;
     using Handler       = ImmersX::OutputHandler<dim, spacedim, FieldVector>;
     using HandlerHandle = std::shared_ptr<Handler>;
@@ -99,25 +95,26 @@ namespace ImmersX::Coral
       "Create an output handler for one semantic finite-element space.",
       "OutputHandler",
       "create");
-    coral::register_function(
-      handler_name + "::create",
-      std::function<
-        HandlerHandle(const Space &, const Parameters &, const std::string &)>(
-        [](const Space       &space,
-           const Parameters  &parameters,
-           const std::string &basename) {
-          return std::make_shared<Handler>(space, parameters, basename);
-        }))
-      .input("space")
-      .input("parameters")
-      .input("basename")
+    coral::register_function(handler_name + "::create",
+                             [](const Space       &space,
+                                const Parameters  &parameters,
+                                const std::string &basename) {
+                               return std::make_shared<Handler>(space,
+                                                                parameters,
+                                                                basename);
+                             })
+      .input("space", "Space")
+      .input("parameters", "Parameters")
+      .input("basename", "Basename")
+      .category("ImmersX/Output")
       .metadata(create_metadata);
 
     coral::register_shared_method(
       handler_name + "::add_scalar_field",
       static_cast<void (Handler::*)(const ScalarField &)>(&Handler::add_field))
-      .receiver("output")
-      .input("field")
+      .receiver("output", "Output")
+      .input("field", "Field")
+      .category("ImmersX/Output")
       .metadata(coral::RegistryMetadata{"OutputHandler::add_scalar_field",
                                         "Add scalar field",
                                         dimensions(dim, spacedim),
@@ -128,8 +125,9 @@ namespace ImmersX::Coral
     coral::register_shared_method(
       handler_name + "::add_vector_field",
       static_cast<void (Handler::*)(const VectorField &)>(&Handler::add_field))
-      .receiver("output")
-      .input("field")
+      .receiver("output", "Output")
+      .input("field", "Field")
+      .category("ImmersX/Output")
       .metadata(coral::RegistryMetadata{"OutputHandler::add_vector_field",
                                         "Add vector field",
                                         dimensions(dim, spacedim),
@@ -145,15 +143,12 @@ namespace ImmersX::Coral
     write_metadata.class_name   = "OutputHandler";
     write_metadata.method_name  = "write_output";
     coral::register_function(handler_name + "::write_output",
-                             std::function<void(const HandlerHandle &,
-                                                const AdapterHandle &,
-                                                const GlobalVector &,
-                                                const double &)>(
-                               &write_linear_output<dim, spacedim>))
-      .input("output")
-      .input("adapter")
-      .input("state")
-      .input("time")
+                             &write_linear_output<dim, spacedim>)
+      .input("output", "Output")
+      .input("adapter", "Adapter")
+      .input("state", "State")
+      .input("time", "Time")
+      .category("ImmersX/Output")
       .metadata(write_metadata);
   }
 } // namespace ImmersX::Coral

@@ -30,7 +30,6 @@ namespace ImmersX
   template <int spacedim>
   struct Function
   {
-    using DealiiFunction = dealii::Function<spacedim>;
     using FunctionHandle = ImmersX::FunctionHandle<spacedim>;
 
     FunctionHandle value;
@@ -59,15 +58,17 @@ namespace ImmersX::Coral
                                             std::to_string(spacedim) + ">");
     coral::NodeObject::register_output_type<Function>();
     register_parameter_type<ParsedFunction>(
-      "ImmersX::ModulatedParsedFunction<" + std::to_string(spacedim) + ">");
+      "ImmersX::ModulatedParsedFunction<" + std::to_string(spacedim) + ">",
+      "Parsed function parameters");
     coral::register_function(
       "ImmersX::constant<" + std::to_string(spacedim) + ">",
-      std::function<Function(double)>([](const double value) {
+      [](const double value) {
         return Function{
           std::make_shared<const dealii::Functions::ConstantFunction<spacedim>>(
             value)};
-      }))
-      .input("value")
+      })
+      .input("value", "Value")
+      .category("ImmersX/Functions")
       .metadata(method_metadata("Constant function",
                                 "Constant function",
                                 std::to_string(spacedim) + "D",
@@ -76,12 +77,13 @@ namespace ImmersX::Coral
                                 "constant"));
     coral::register_function(
       "ImmersX::vector_constant<" + std::to_string(spacedim) + ">",
-      std::function<Function(const std::vector<double> &)>(
-        [](const std::vector<double> &values) {
-          return Function{std::make_shared<
-            const dealii::Functions::ConstantFunction<spacedim>>(values)};
-        }))
-      .input("values")
+      [](const std::vector<double> &values) {
+        return Function{
+          std::make_shared<const dealii::Functions::ConstantFunction<spacedim>>(
+            values)};
+      })
+      .input("values", "Values")
+      .category("ImmersX/Functions")
       .metadata(method_metadata("Constant function",
                                 "Constant function",
                                 std::to_string(spacedim) + "D vector",
@@ -90,15 +92,15 @@ namespace ImmersX::Coral
                                 "constant"));
     coral::register_function(
       "ImmersX::parsed_function<" + std::to_string(spacedim) + ">",
-      std::function<Function(const std::string &)>(
-        [](const std::string &expression) {
-          using FunctionParser = dealii::FunctionParser<spacedim>;
-          return Function{std::make_shared<const FunctionParser>(
-            expression,
-            function_parser_constants(),
-            FunctionParser::default_variable_names() + ",t")};
-        }))
-      .input("expression")
+      [](const std::string &expression) {
+        using FunctionParser = dealii::FunctionParser<spacedim>;
+        return Function{std::make_shared<const FunctionParser>(
+          expression,
+          function_parser_constants(),
+          FunctionParser::default_variable_names() + ",t")};
+      })
+      .input("expression", "Expression")
+      .category("ImmersX/Functions")
       .metadata(
         method_metadata("Parsed function",
                         "Parsed function",
@@ -108,11 +110,11 @@ namespace ImmersX::Coral
                         "parsed"));
     coral::register_function("ImmersX::parameterized_function<" +
                                std::to_string(spacedim) + ">",
-                             std::function<Function(const ParsedFunction &)>(
-                               [](const ParsedFunction &function) {
-                                 return Function{function.function_handle()};
-                               }))
-      .input("function")
+                             [](const ParsedFunction &function) {
+                               return Function{function.function_handle()};
+                             })
+      .input("function", "Function")
+      .category("ImmersX/Functions")
       .metadata(method_metadata(
         "Parsed function",
         "Parsed function",

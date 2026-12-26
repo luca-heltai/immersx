@@ -40,7 +40,11 @@ namespace ImmersX::Coral
     const std::string triangulation_name = "dealii::Triangulation<" +
                                            std::to_string(dim) + ", " +
                                            std::to_string(spacedim) + ">";
-    coral::register_constructor<Triangulation>(triangulation_name);
+    coral::register_constructor<Triangulation>(triangulation_name)
+      .display_name("Triangulation")
+      .description("Create an empty serial mesh for VTK output.")
+      .output("result", "Mesh")
+      .category("ImmersX/Meshes");
 
 #  if DEAL_II_VERSION_GTE(9, 8, 0)
     const Writer writer = &dealii::VTKWrappers::write_vtk<dim, spacedim>;
@@ -62,58 +66,51 @@ namespace ImmersX::Coral
     };
 
     coral::register_function(operation_id("write_vtk_all_ids", dim, spacedim),
-                             std::function<void(const std::string &,
-                                                const Triangulation &,
-                                                const std::string &,
-                                                const std::string &,
-                                                const std::string &)>(writer))
-      .input("vtk_filename")
-      .input("triangulation")
-      .input("material_id_field")
-      .input("boundary_id_field")
-      .input("manifold_id_field")
+                             writer)
+      .input("vtk_filename", "Vtk filename")
+      .input("triangulation", "Triangulation")
+      .input("material_id_field", "Material id field")
+      .input("boundary_id_field", "Boundary id field")
+      .input("manifold_id_field", "Manifold id field")
+      .category("ImmersX/Output")
       .metadata(metadata("All id fields"));
 
-    coral::register_function(
-      operation_id("write_vtk", dim, spacedim),
-      std::function<void(const std::string &, const Triangulation &)>(
-        [writer](const std::string &vtk_filename, const Triangulation &tria) {
-          writer(vtk_filename, tria, "", "", "");
-        }))
-      .input("vtk_filename")
-      .input("triangulation")
+    coral::register_function(operation_id("write_vtk", dim, spacedim),
+                             [writer](const std::string   &vtk_filename,
+                                      const Triangulation &tria) {
+                               writer(vtk_filename, tria, "", "", "");
+                             })
+      .input("vtk_filename", "Vtk filename")
+      .input("triangulation", "Triangulation")
+      .category("ImmersX/Output")
       .metadata(metadata("Default id fields"));
 
-    coral::register_function(
-      operation_id("write_vtk_material", dim, spacedim),
-      std::function<
-        void(const std::string &, const Triangulation &, const std::string &)>(
-        [writer](const std::string   &vtk_filename,
-                 const Triangulation &tria,
-                 const std::string   &material_id_field) {
-          writer(vtk_filename, tria, material_id_field, "", "");
-        }))
-      .input("vtk_filename")
-      .input("triangulation")
-      .input("material_id_field")
+    coral::register_function(operation_id("write_vtk_material", dim, spacedim),
+                             [writer](const std::string   &vtk_filename,
+                                      const Triangulation &tria,
+                                      const std::string   &material_id_field) {
+                               writer(
+                                 vtk_filename, tria, material_id_field, "", "");
+                             })
+      .input("vtk_filename", "Vtk filename")
+      .input("triangulation", "Triangulation")
+      .input("material_id_field", "Material id field")
+      .category("ImmersX/Output")
       .metadata(metadata("Material id field"));
 
     coral::register_function(
       operation_id("write_vtk_material_boundary", dim, spacedim),
-      std::function<void(const std::string &,
-                         const Triangulation &,
-                         const std::string &,
-                         const std::string &)>(
-        [writer](const std::string   &vtk_filename,
-                 const Triangulation &tria,
-                 const std::string   &material_id_field,
-                 const std::string   &boundary_id_field) {
-          writer(vtk_filename, tria, material_id_field, boundary_id_field, "");
-        }))
-      .input("vtk_filename")
-      .input("triangulation")
-      .input("material_id_field")
-      .input("boundary_id_field")
+      [writer](const std::string   &vtk_filename,
+               const Triangulation &tria,
+               const std::string   &material_id_field,
+               const std::string   &boundary_id_field) {
+        writer(vtk_filename, tria, material_id_field, boundary_id_field, "");
+      })
+      .input("vtk_filename", "Vtk filename")
+      .input("triangulation", "Triangulation")
+      .input("material_id_field", "Material id field")
+      .input("boundary_id_field", "Boundary id field")
+      .category("ImmersX/Output")
       .metadata(metadata("Material and boundary id fields"));
   }
 #endif
