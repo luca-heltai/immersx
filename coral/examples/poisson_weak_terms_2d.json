@@ -25,7 +25,7 @@
         "qualified_id": "poisson_parameter_file"
       },
       "3": {
-        "type": "Initialize parameters::std::function<void (dealii::ParameterAcceptor &, const std::string &)>",
+        "type": "ImmersX::initialize_parameters<1>",
         "position": {"x": 500, "y": 80},
         "qualified_id": "poisson_initialize_parameters"
       },
@@ -50,7 +50,7 @@
         "qualified_id": "poisson_setup_system"
       },
       "8": {
-        "type": "Finite element space::std::function<ImmersX::FiniteElementSpaceView<2, 2> (const ImmersX::PoissonSolver<2, 2> &)>",
+        "type": "ImmersX::Poisson<2,2>::space",
         "position": {"x": 1500, "y": 40},
         "qualified_id": "poisson_finite_element_space"
       },
@@ -61,12 +61,12 @@
         "qualified_id": "poisson_trial_field_name"
       },
       "10": {
-        "type": "Scalar field::std::function<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar> (const ImmersX::FiniteElementSpaceView<2, 2> &, const std::string &)>",
+        "type": "ImmersX::scalar_field<2,2>",
         "position": {"x": 1740, "y": 40},
         "qualified_id": "poisson_trial_field"
       },
       "11": {
-        "type": "Gradient::std::function<ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::GradientOperation> (const ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar> &)>",
+        "type": "ImmersX::gradient<2,2,Scalar>",
         "position": {"x": 1980, "y": 40},
         "qualified_id": "poisson_gradient"
       },
@@ -77,12 +77,12 @@
         "qualified_id": "diffusion_coefficient"
       },
       "13": {
-        "type": "Scale term::std::function<ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::GradientOperation> (double, const ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::GradientOperation> &)>",
+        "type": "ImmersX::scale_gradient<2,2,Scalar>",
         "position": {"x": 2220, "y": 40},
         "qualified_id": "scaled_diffusion_term"
       },
       "14": {
-        "type": "Nonlinear product::std::function<ImmersX::TransformedObservable<ImmersX::detail::ProductKernel, ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::GradientOperation>, ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::ValueOperation>> (const ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::GradientOperation> &, const ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar> &)>",
+        "type": "ImmersX::nonlinear_product<2,2,Scalar>",
         "position": {"x": 2220, "y": 220},
         "qualified_id": "poisson_nonlinear_term"
       },
@@ -93,7 +93,7 @@
         "qualified_id": "nonlinear_coefficient"
       },
       "16": {
-        "type": "Scale term::std::function<ImmersX::TransformedObservable<ImmersX::detail::ProductKernel, ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::GradientOperation>, ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::ValueOperation>> (double, const ImmersX::TransformedObservable<ImmersX::detail::ProductKernel, ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::GradientOperation>, ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::ValueOperation>> &)>",
+        "type": "ImmersX::scale_product<2,2,Scalar>",
         "position": {"x": 2460, "y": 220},
         "qualified_id": "scaled_nonlinear_term"
       },

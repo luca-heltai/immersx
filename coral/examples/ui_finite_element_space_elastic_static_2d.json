@@ -25,7 +25,7 @@
         "qualified_id": "elastic_static_parameter_file"
       },
       "3": {
-        "type": "Initialize parameters::std::function<void (dealii::ParameterAcceptor &, const std::string &)>",
+        "type": "ImmersX::initialize_parameters<1>",
         "position": {"x": 520, "y": 80},
         "qualified_id": "elastic_static_initialize_parameters"
       },
@@ -40,7 +40,7 @@
         "qualified_id": "elastic_static_setup"
       },
       "6": {
-        "type": "Finite element space::std::function<ImmersX::FiniteElementSpaceView<2, 2> (const ImmersX::ElasticStaticProblem<2, 2> &)>",
+        "type": "ImmersX::ElasticStatic<2,2>::space",
         "position": {"x": 1240, "y": 40},
         "qualified_id": "elastic_static_finite_element_space"
       },
@@ -50,7 +50,7 @@
         "qualified_id": "elastic_static_solve"
       },
       "8": {
-        "type": "ImmersX::ElasticStatic<2,2>::output_results::std::function<void(ImmersX::ElasticStaticProblem<2, 2>&)>",
+        "type": "ImmersX::ElasticStatic<2,2>::output_results",
         "position": {"x": 1720, "y": 40},
         "qualified_id": "elastic_static_output"
       }

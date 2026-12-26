@@ -19,6 +19,53 @@ if(NOT EXISTS "${REGISTRY}")
 endif()
 file(READ "${REGISTRY}" _registry)
 
+# Detect accidental reintroduction of compiler signatures or hidden outputs.
+foreach(_forbidden "::std::function<" "Factory<" "\"output_type\"")
+  string(FIND "${_registry}" "${_forbidden}" _found)
+  if(NOT _found EQUAL -1)
+    message(FATAL_ERROR "Unexpected registry token '${_forbidden}'.")
+  endif()
+endforeach()
+
+# Ordinals are directional. Resolve each one through its argument table.
+function(_check_output key ordinal port_id type)
+  string(JSON _index GET "${_registry}" "${key}" outputs ${ordinal})
+  string(JSON _port GET "${_registry}" "${key}" arguments ${_index})
+  string(JSON _actual_id GET "${_port}" port_id)
+  string(JSON _actual_type GET "${_port}" type)
+  if(NOT _actual_id STREQUAL port_id OR NOT _actual_type STREQUAL type)
+    message(FATAL_ERROR "${key} output ${ordinal} must be '${port_id}' of type '${type}'.")
+  endif()
+endfunction()
+
+foreach(_dim RANGE 1 ${SPACEDIM})
+  set(_dims "${_dim},${SPACEDIM}")
+  set(_problem "ImmersX::Poisson<${_dims}>")
+  _check_output("${_problem}" 0 result "${_problem}")
+  _check_output("ImmersX::dirichlet<${_dims}>" 0 result
+    "ImmersX::BoundaryConditions<${_dims}>")
+  set(_generate "ImmersX::generate_domain<${_dims}>")
+  string(JSON _count LENGTH "${_registry}" "${_generate}" outputs)
+  if(NOT _count EQUAL 1)
+    message(FATAL_ERROR "${_generate} must return only the mutated domain.")
+  endif()
+  _check_output("${_generate}" 0 domain "ImmersX::OwnedDomain<${_dims}>")
+endforeach()
+
+if(SPACEDIM GREATER 1)
+  _check_output("ImmersX::register_field<${SPACEDIM},${SPACEDIM},Scalar>"
+    0 result "ImmersX::Field<${SPACEDIM},${SPACEDIM},Scalar>")
+  _check_output("ImmersX::register_field<${SPACEDIM},${SPACEDIM},Scalar>"
+    1 adapter "ImmersX::LinearExecution")
+  foreach(_component MatrixProblem EmbeddedProblem VelocityContinuity ExecutionAdapter)
+    set(_key "ImmersX::Fiber${_component}<${SPACEDIM}>")
+    string(JSON _kind GET "${_registry}" "${_key}" node_type)
+    if(NOT _kind STREQUAL "output_only")
+      message(FATAL_ERROR "Only the fiber graph can provide ${_key}.")
+    endif()
+  endforeach()
+endif()
+
 function(_registry_has_base registry_json derived_type expected_base result_var)
   string(JSON _base_count ERROR_VARIABLE _bases_error
     LENGTH "${registry_json}" "${derived_type}" bases)
@@ -216,39 +263,7 @@ foreach(_dim RANGE 1 ${SPACEDIM})
     endif()
   endforeach()
 
-set(_function_type "ImmersX::Function<${SPACEDIM}>")
-string(JSON _function_node_type ERROR_VARIABLE _function_error
-  GET "${_registry}" "${_function_type}" node_type)
-if(_function_error OR
-   NOT _function_node_type STREQUAL "output_only")
-  message(FATAL_ERROR
-    "Registry ${SPACEDIM}d does not register ${_function_type} as output-only.")
-endif()
-
-string(FIND "${_registry}" "\"type\": \"ImmersX::ModulatedParsedFunction<${SPACEDIM}>\""
-  _modulated_function_found)
-if(_modulated_function_found EQUAL -1)
-  message(FATAL_ERROR
-    "Registry ${SPACEDIM}d does not expose the parameterized parsed function type.")
-endif()
-
-foreach(_parsed_variant Expression Parameterized)
-  string(FIND "${_registry}"
-    "\"operation\": \"Parsed function\"" _parsed_operation_found)
-  string(FIND "${_registry}"
-    "\"variant_name\": \"${_parsed_variant}. ${SPACEDIM}D\""
-    _parsed_variant_found)
-  string(FIND "${_registry}"
-    "\"output_type\": \"ImmersX::Function<${SPACEDIM}>\""
-    _parsed_output_found)
-  if(_parsed_operation_found EQUAL -1 OR _parsed_variant_found EQUAL -1 OR
-     _parsed_output_found EQUAL -1)
-    message(FATAL_ERROR
-      "Registry ${SPACEDIM}d is missing the ${_parsed_variant} parsed-function variant.")
-  endif()
-endforeach()
-
-  foreach(_observable_kind divergence "symmetric gradient")
+  foreach(_observable_kind divergence symmetric_gradient)
     set(_observable_type
       "ImmersX::Observable<${_dim},${SPACEDIM},Vector,${_observable_kind}>")
     string(JSON _observable_node_type ERROR_VARIABLE _observable_error
@@ -290,6 +305,37 @@ endforeach()
   endif()
 endforeach()
 
+set(_function_type "ImmersX::Function<${SPACEDIM}>")
+string(JSON _function_node_type ERROR_VARIABLE _function_error
+  GET "${_registry}" "${_function_type}" node_type)
+if(_function_error OR
+   NOT _function_node_type STREQUAL "output_only")
+  message(FATAL_ERROR
+    "Registry ${SPACEDIM}d does not register ${_function_type} as output-only.")
+endif()
+
+string(JSON _modulated_kind GET "${_registry}"
+  "ImmersX::ModulatedParsedFunction<${SPACEDIM}>" node_type)
+
+if(NOT _modulated_kind STREQUAL "constructor")
+  message(FATAL_ERROR "The modulated function needs a parameter constructor.")
+endif()
+
+foreach(_parsed_id parsed_function parameterized_function)
+  if(_parsed_id STREQUAL "parsed_function")
+    set(_variant "Expression. ${SPACEDIM}D")
+  else()
+    set(_variant "Parameterized. ${SPACEDIM}D")
+  endif()
+  set(_key "ImmersX::${_parsed_id}<${SPACEDIM}>")
+  string(JSON _operation GET "${_registry}" "${_key}" operation)
+  string(JSON _actual_variant GET "${_registry}" "${_key}" variant_name)
+  _check_output("${_key}" 0 result "${_function_type}")
+  if(NOT _operation STREQUAL "Parsed function" OR NOT _actual_variant STREQUAL _variant)
+    message(FATAL_ERROR "Incorrect parsed function registration for ${_key}.")
+  endif()
+endforeach()
+
 set(_parameter_acceptor_type "dealii::ParameterAcceptor")
 string(JSON _parameter_acceptor_node_type ERROR_VARIABLE _parameter_acceptor_error
   GET "${_registry}" "${_parameter_acceptor_type}" node_type)
@@ -299,8 +345,6 @@ if(_parameter_acceptor_error OR
     "Registry ${SPACEDIM}d does not expose the abstract ParameterAcceptor type.")
 endif()
 
-string(JSON _parameter_acceptor_hash
-  GET "${_registry}" "${_parameter_acceptor_type}" type)
 string(JSON _parameter_acceptor_derived_count ERROR_VARIABLE _derived_error
   LENGTH "${_registry}" "${_parameter_acceptor_type}" derived)
 if(_derived_error OR _parameter_acceptor_derived_count LESS 1)
@@ -326,7 +370,7 @@ foreach(_dim RANGE 1 ${SPACEDIM})
     set(_parameter_type
       "ImmersX::${_family}Parameters<${_dim},${SPACEDIM}>")
     _registry_has_base("${_registry}" "${_parameter_type}"
-      "${_parameter_acceptor_hash}" _parameter_has_base)
+      "${_parameter_acceptor_type}" _parameter_has_base)
     if(NOT _parameter_has_base)
       message(FATAL_ERROR
         "${_parameter_type} is not registered as a ParameterAcceptor derived type.")
@@ -394,13 +438,12 @@ if(SPACEDIM EQUAL 2)
       "Registry still contains the specialized constant Dirichlet operation.")
   endif()
 
-  foreach(_test_operation Test Value Gradient)
-    string(FIND "${_registry}"
-      "${_test_operation}::std::function<ImmersX::TestExpression"
-      _test_signature_found)
-    if(_test_signature_found EQUAL -1)
-      message(FATAL_ERROR
-        "Registry 2d is missing the ${_test_operation} TestExpression signature.")
+  foreach(_test_operation test test_value test_gradient)
+    set(_key "ImmersX::${_test_operation}<2,2,Scalar>")
+    string(JSON _output GET "${_registry}" "${_key}" outputs 0)
+    string(JSON _type GET "${_registry}" "${_key}" arguments ${_output} type)
+    if(NOT _type MATCHES "^ImmersX::TestExpression<")
+      message(FATAL_ERROR "${_key} must return a test expression.")
     endif()
   endforeach()
 
@@ -409,7 +452,7 @@ if(SPACEDIM EQUAL 2)
       "ImmersX::LinearAdapterParameters"
       "ImmersX::OutputHandlerParameters")
     _registry_has_base("${_registry}" "${_parameter_type}"
-      "${_parameter_acceptor_hash}" _parameter_has_base)
+      "${_parameter_acceptor_type}" _parameter_has_base)
     if(NOT _parameter_has_base)
       message(FATAL_ERROR
         "${_parameter_type} is not registered as a ParameterAcceptor derived type.")
@@ -424,8 +467,8 @@ if(SPACEDIM EQUAL 2)
   endif()
 
   foreach(_stable_primitive_function_key
-      "Weak term::std::function<ImmersX::WeakTerm<ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::GradientOperation>, ImmersX::TestExpression<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::GradientOperation>> (const"
-      "Continuity constraint::std::function<ImmersX::Constraint<ImmersX::ConstraintSum<ImmersX::WeakTerm<ImmersX::Observable<ImmersX::Field<2, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::ValueOperation>, ImmersX::TestExpression<ImmersX::Field<1, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::ValueOperation>>, ImmersX::WeakTerm<ImmersX::Observable<ImmersX::Field<1, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::ValueOperation>, ImmersX::TestExpression<ImmersX::Field<1, 2, dealii::FEValuesExtractors::Scalar>, ImmersX::detail::ValueOperation>>>> (const")
+      "ImmersX::gradient_term<2,2>"
+      "ImmersX::continuity_constraint")
     string(FIND "${_registry}" "${_stable_primitive_function_key}"
       _stable_primitive_function_key_found)
     if(_stable_primitive_function_key_found EQUAL -1)
