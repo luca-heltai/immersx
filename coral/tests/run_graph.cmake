@@ -84,8 +84,10 @@ if(DEFINED INPUT_FILES)
   endforeach()
 endif()
 
+# Keep both schedulers serial, including workflows without plugin.MPI.
 set(_environment
   "THREADS=1"
+  "DEAL_II_NUM_THREADS=1"
   "DYLD_LIBRARY_PATH=${CORAL_LIBRARY_DIRECTORY}"
   "LD_LIBRARY_PATH=${CORAL_LIBRARY_DIRECTORY}")
 set(_mpi_command)

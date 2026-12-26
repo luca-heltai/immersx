@@ -9,6 +9,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 import zlib
 
@@ -73,21 +74,20 @@ def main():
         text, count = re.subn(r"(subsection Robin boundary conditions\s*\n\s*set Function expression = )[^\n]+", r"\g<1>" + expression, text, count=1)
         assert count == 1
     (work / args.parameters.name).write_text(text)
-    # Bound every rank, including a rank left behind by a failed launcher.
-    rank_command = ["timeout", "--verbose", "--kill-after=2s", "108s",
-                    args.coral, "-p", args.plugin, "run",
-                    str(work / args.graph.name), "--graph", str(work / "graph.dot")]
-    command = rank_command
+    # Give each rank its own deadline, even if the MPI launcher exits early.
+    # Python also supplies this watchdog on hosts without GNU coreutils.
+    command = [sys.executable, str(Path(__file__).resolve()), "--run-rank",
+               args.coral, "-p", args.plugin, "run",
+               str(work / args.graph.name), "--graph", str(work / "graph.dot")]
     if args.ranks > 1:
-        command = ["timeout", "--verbose", "--kill-after=1s", "112s",
-                   args.mpiexec, "-np", str(args.ranks)] + rank_command
+        command = [args.mpiexec, "-np", str(args.ranks)] + command
     env = dict(os.environ, THREADS="1", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", LC_ALL="C")
     if os.getuid() == 0:
         env.update(OMPI_ALLOW_RUN_AS_ROOT="1", OMPI_ALLOW_RUN_AS_ROOT_CONFIRM="1")
     with (work / "run.log").open("w") as log:
-        result = subprocess.run(command, cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT)
+        result = subprocess.run(command, cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=112)
     log = (work / "run.log").read_text()
-    assert "timeout: sending signal" not in log, log
+    assert "TimeoutExpired" not in log, log
     if args.case != "mms":
         assert result.returncode not in (0, 124, 137), (result.returncode, log)
         expected = "Robin boundary ids must be disjoint" if args.case == "overlap" else "Robin coefficients must be finite and nonnegative"
@@ -123,4 +123,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--run-rank"]:
+        # Preserve the MPI launcher's inherited communication descriptors.
+        result = subprocess.run(sys.argv[2:], timeout=108, close_fds=False)
+        sys.exit(result.returncode)
     main()
