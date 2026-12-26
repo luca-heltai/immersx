@@ -1,0 +1,19 @@
+{
+  "workflow": {
+    "nodes": {
+      "0": {"type": "std::string", "value": "/Poisson/"},
+      "1": {"type": "ImmersX::PoissonParameters<2,2>"},
+      "2": {"type": "std::string", "value": "/Embedded Poisson/"},
+      "3": {"type": "ImmersX::PoissonParameters<1,2>"},
+      "4": {"type": "std::string", "value": "threaded_parameters.prm"},
+      "5": {"type": "ImmersX::initialize_parameters<2>"}
+    },
+    "edges": {
+      "0": {"source": 0, "source_output": 0, "target": 1, "target_input": 0},
+      "1": {"source": 2, "source_output": 0, "target": 3, "target_input": 0},
+      "2": {"source": 1, "source_output": 0, "target": 5, "target_input": 0},
+      "3": {"source": 3, "source_output": 0, "target": 5, "target_input": 1},
+      "4": {"source": 4, "source_output": 0, "target": 5, "target_input": 2}
+    }
+  }
+}

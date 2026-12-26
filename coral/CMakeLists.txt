@@ -190,6 +190,24 @@ foreach(_build_type ${_d2_build_types})
       endif()
 
       if(IMMERSX_ENABLE_CORAL_GRAPH_TESTS AND _spacedim EQUAL 2)
+        # No plugin.MPI block here. The CLI would otherwise force one worker.
+        set(_test "ImmersX.Coral.Graph.ThreadedParameters2D${_postfix}")
+        add_test(NAME "${_test}"
+          COMMAND ${CMAKE_COMMAND}
+                  -DCORAL_EXECUTABLE=$<TARGET_FILE:coral::coral>
+                  -DPLUGIN=$<TARGET_FILE:${_plugin}>
+                  -DGRAPH_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/threaded_parameters.json
+                  -DPARAMETERS_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/threaded_parameters.prm
+                  -DWORKING_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/threaded_parameters${_postfix}
+                  -DCORAL_LIBRARY_DIRECTORY=${_coral_core_directory}
+                  -DCORAL_WORKERS=4
+                  -DEXPECTED_OUTPUTS=threaded_parameters_used.prm
+                  -DEXPECTED_USED_PARAMETER_FILE=threaded_parameters_used.prm
+                  "-DEXPECTED_USED_PARAMETER_MARKERS== bulk_field|= embedded_field"
+                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_graph.cmake")
+        set_tests_properties("${_test}" PROPERTIES
+          LABELS "integration;quick;mpi" PROCESSORS 4 TIMEOUT 120)
+
         set(_graph_working_directory
           "${CMAKE_CURRENT_BINARY_DIR}/graph_poisson_2d${_postfix}")
         add_test(NAME "ImmersX.Coral.Graph.Poisson2D${_postfix}"

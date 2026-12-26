@@ -911,6 +911,11 @@ namespace ImmersX::Coral
     return problem.solution_is_finite();
   }
 
+  // All acceptors share the deal.II registry and its current subsection,
+  // even when different nodes read different parameter files.
+  inline constexpr char parameter_acceptor_mutex[] =
+    "dealii::ParameterAcceptor";
+
   inline void
   initialize_parameter_file(const std::string &file_name)
   {
@@ -1005,7 +1010,7 @@ namespace ImmersX::Coral
                                  std::to_string(sizeof...(I)) + ">",
                                function);
     (registration.input("parameter_" + std::to_string(I + 1)), ...);
-    registration.input("parameter_file");
+    registration.input("parameter_file").mutex(parameter_acceptor_mutex);
 
     coral::RegistryMetadata metadata;
     metadata.operation    = "Initialize parameters";
@@ -1041,7 +1046,8 @@ namespace ImmersX::Coral
                   "Coral parameter types must derive from ParameterAcceptor.");
 
     coral::register_constructor<Parameters, const std::string &>(type_name)
-      .input("subsection");
+      .input("subsection")
+      .mutex(parameter_acceptor_mutex);
     coral::NodeObject::register_base<Parameters, dealii::ParameterAcceptor>();
   }
 
@@ -1586,8 +1592,9 @@ namespace ImmersX::Coral
   {
     using Workflow         = CoupledPoissonElasticity3D;
     const std::string name = "ImmersX::CoupledPoissonElasticity<3>";
-    coral::register_constructor<Workflow, const std::string &>(name).input(
-      "parameter_file");
+    coral::register_constructor<Workflow, const std::string &>(name)
+      .input("parameter_file")
+      .mutex(parameter_acceptor_mutex);
     coral::register_method(name + "::run", &Workflow::run).receiver("workflow");
     coral::register_function(name + "::residual_norm",
                              std::function<double(const Workflow &)>(
@@ -1616,8 +1623,9 @@ namespace ImmersX::Coral
   {
     using Workflow         = ReducedPoisson3D;
     const std::string name = "ImmersX::ReducedPoissonWorkflow<3>";
-    coral::register_constructor<Workflow, const std::string &>(name).input(
-      "parameter_file");
+    coral::register_constructor<Workflow, const std::string &>(name)
+      .input("parameter_file")
+      .mutex(parameter_acceptor_mutex);
     coral::register_method(name + "::run", &Workflow::run).receiver("workflow");
     coral::register_function(name + "::state_is_finite",
                              std::function<bool(const Workflow &)>(
@@ -1659,8 +1667,9 @@ namespace ImmersX::Coral
   {
     using Workflow         = IDAElastodynamics2D;
     const std::string name = "ImmersX::IDAElastodynamics<2,2>";
-    coral::register_constructor<Workflow, const std::string &>(name).input(
-      "parameter_file");
+    coral::register_constructor<Workflow, const std::string &>(name)
+      .input("parameter_file")
+      .mutex(parameter_acceptor_mutex);
     coral::register_method(name + "::run", &Workflow::run).receiver("workflow");
     coral::register_function(name + "::state_is_finite",
                              std::function<bool(const Workflow &)>(
@@ -1785,7 +1794,8 @@ namespace ImmersX::Coral
     coral::detail::set_type_alias<Adapter>(adapter_name);
 
     coral::register_constructor<Graph, const std::string &>(graph_name)
-      .input("parameter_file");
+      .input("parameter_file")
+      .mutex(parameter_acceptor_mutex);
 
     // The graph supplies fully initialized components as function results.
     coral::register_function(graph_name + "::matrix_problem",
