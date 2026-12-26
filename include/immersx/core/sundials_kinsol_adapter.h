@@ -303,7 +303,12 @@ namespace ImmersX
           {
             dst = 0.;
             dealii::SolverControl control(5000, std::max(1.e-12, tolerance));
-            dealii::SolverGMRES<GlobalVectorType> solver(control);
+            // KINSOL sets the tolerance for the original residual. With
+            // left preconditioning a small inverse can make GMRES accept
+            // a zero Newton correction even when the residual is large.
+            typename dealii::SolverGMRES<GlobalVectorType>::AdditionalData data;
+            data.right_preconditioning = true;
+            dealii::SolverGMRES<GlobalVectorType> solver(control, data);
             if (current_preconditioner_.has_value())
               if (current_solver_is_flexible_)
                 {

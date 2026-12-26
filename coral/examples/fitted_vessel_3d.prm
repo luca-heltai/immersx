@@ -1,0 +1,4 @@
+subsection Fitted vessel mesh
+  set Output = vessel.msh
+  set Summary = diagnostics.json
+end

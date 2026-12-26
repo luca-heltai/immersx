@@ -53,20 +53,123 @@ The current stable problem names are `ImmersX::Poisson<dim,spacedim>`,
 `ImmersX::Elastodynamics<dim,spacedim>`. Their parameter objects and lifecycle
 operations are registered under the same dimension-qualified naming scheme.
 
+## Run a native class
+
+For a complete simulation, start with `coral/examples/dynamic_biot_2d.json`
+and `dynamic_biot_2d.prm`. Run the following in a writable copy of the
+example directory. Set `CORAL` to the absolute path of the coral-cpp
+executable and `PLUGIN` to the 2D module from the same build.
+
+```bash
+"$CORAL" -p "$PLUGIN" validate dynamic_biot_2d.json
+"$CORAL" -p "$PLUGIN" run dynamic_biot_2d.json
+```
+
+The graph follows the C++ application directly.
+
+1. Connect the string `/Dynamic Biot/` to the `subsection` input of
+   `ImmersX::DynamicBiotParameters<2>`.
+2. Connect its `result` and the file name to
+   `ImmersX::initialize_parameters<1>`. The number in angle brackets counts
+   live parameter objects, independently of mesh dimension.
+3. Connect the initialized `parameter_1` output to `parameters` on
+   `ImmersX::DynamicBiotProblem<2>`. The edge orders parsing before
+   construction and keeps the concrete parameter object available.
+4. Connect the constructor's `result` to `problem` on
+   `ImmersX::DynamicBiotProblem<2>::run`. The two-step example writes
+   `output/biot_0.vtu` and `output/biot_balances.csv`. The balance table
+   contains the initial state and both accepted times.
+
+Each operation calls C++ in the loaded module. The plugin owns the MPI
+session. Run all collective calls in the same order on every rank. Use
+a fresh output directory for each independent simulation.
+
+### Find the right family
+
+The list below uses names relative to `ImmersX::` unless stated otherwise.
+Query the loaded plugin for the full keys and port types. A parameter
+constructor with a fixed section has no `subsection` input.
+
+| Family | Available variants and entry points |
+|---|---|
+| Poisson and solids | `Poisson`, `ElasticStatic`, `Elastodynamics`, `ElasticityFreqProblem` and `FiberReinforcedElasticityFreq` for every pair in the dimension table. Use `run` for a complete solve. |
+| Immersed problems | `PoissonProblem`, `ElasticityProblem` and `ElasticityExplicit` for (2,2), (2,3) and (3,3). The two elasticity drivers share `ElasticityProblemParameters`. |
+| Full-dimensional problems | `StaticBiotProblem`, `DynamicBiotProblem`, `NavierStokesSolver` and `LiftedElasticity` in 2D and 3D. Use `initialize` on dynamic Biot before attaching a time adapter. |
+| Reduced Poisson | With VTK, use `ReducedPoisson<dim,spacedim,reduced_dim,cross_dim>`. For each ambient dimension 2 or 3 the last two indices can be (0,dim) for every intrinsic dimension, or (1,2) for the full-dimensional problem. |
+| Lifted Poisson | In 3D connect `LiftedPoissonParameters` to `run_lifted_poisson` or build the weak form from the primitive example. |
+| Coupling | Use `VesselElasticityProblem<3,3>` for tissue stepping, the coupled Poisson graph for two scalar spaces, and the coupled Poisson–elasticity and fiber examples for the packaged workflows. |
+| Vascularization | In 3D use `Vascularization::ApplicationParameters` and `Vascularization::run`. Pass the result to `valid` or `effective_terminal_count`. `Vascularization::FittedVesselMesh` is a parameter object with a `run` method and requires one rank. With VTK, `Vascularization::LiverVascular` takes the native file path directly and resolves relative paths against it before `run`. |
+| MetricFlowX | The 3D plugin with MetricFlowX and SUNDIALS exposes `MetricFlowX::BloodFlowSystem<1,3>`, `initialize_params`, `setup` and the two time adapters. `MetricFlowXElastostaticReplay` supports a complete `run` or `setup`, `solve_step`, `output_step` and diagnostics. |
+
+Use a dedicated graph for replay. Its native `setup` clears the global
+deal.II parameter registry to read the flow checkpoint. Finish reading all
+configuration before invoking it. Call either `run` or the individual steps
+on an instance. A mutex serializes registry access but cannot restore a
+cleared registry. For vascular network generation use absolute paths or
+paths relative to the working directory. The native CLI's argument parsing
+and path rewriting are outside the graph.
+
+### Compose a solver with an adapter
+
+Use `theta_biot_2d.json` and `theta_biot_2d.prm` to control the integration
+separately. The graph exposes the pore pressure as a distributed vector.
+
+1. Declare the Biot, time interval and fixed-step objects. Pass them together
+   to `initialize_parameters<3>`. Set a positive step count for the
+   `number_of_steps` policy. To expose additional tolerances, insert
+   `FixedStepParameters::offer_theta_method` before initialization.
+2. Construct and initialize the problem. Connect the other two initialized
+   objects to `ThetaMethodAdapter::create`.
+3. Connect them through `ThetaMethodAdapter::add_dynamic_biot<2>` with
+   a unique field prefix. Keep the returned field handle. Chain the
+   pass-through `adapter` output through every additional contributor
+   before allocating any state.
+4. Call `make_state` twice on the final adapter, once for the state and
+   once for its derivative. The contributor's `::initialize` node fills
+   its own blocks. Chain both mutable outputs through each initializer.
+5. Connect the final state and derivative to `solve` with cycle zero.
+   Use the returned `state` and the original field handle with
+   `::pore_pressure`, `::total_pressure`, `::velocity` or `::displacement`.
+   Always use the same execution for a handle and its state.
+
+The linear adapter supports Poisson and static elasticity. With SUNDIALS,
+`kinsol_poisson_2d.json` reuses `poisson_2d.prm` to solve Poisson through
+`KINSOLAdapter`, extract the solution, apply it to the native problem and
+write the output. KINSOL uses a single state. IDA and Theta take both a
+state and a derivative for elastodynamics, flow and dynamic Biot. IDA uses
+adaptive time integration and has no cycle input. See `ida_biot_2d.json`
+and `ida_biot_2d.prm` for the same pressure extraction with IDA.
+The IDA solve node releases its internal work vectors on the executing
+worker before returning. State and rate remain available to downstream
+nodes. Calling solve again starts a fresh integration.
+
+Native applications may
+also install callbacks for output or boundary updates. Add those operations
+explicitly when the graph needs the corresponding behavior.
+
 ## Declare a solver operation
 
 Start with the public C++ signatures used by the application. In
-`coral/include/immersx/coral/register.h`, `register_poisson_types` first
+`coral/include/immersx/coral/poisson.h`, `register_poisson_types` first
 registers the parameter type. It then declares the solver constructor
 and each member in the order below. Here `Problem` is the concrete
 `ImmersX::PoissonSolver<dim, spacedim>` specialization.
 
 ```cpp
-const auto name = poisson_name<dim, spacedim>();
+const auto name = operation_id("Poisson", dim, spacedim);
+register_parameter_type<Parameters>(
+  operation_id("PoissonParameters", dim, spacedim), "Poisson parameters");
 coral::register_constructor<Problem, const Parameters &>(name)
-  .input("parameters");
+  .input("parameters", "Parameters")
+  .display_name("Poisson")
+  .description("Create the Poisson problem from initialized parameters.")
+  .output("result", "Poisson")
+  .category("ImmersX/Poisson");
 coral::register_method(name + "::make_grid", &Problem::make_grid)
-  .receiver("problem");
+  .receiver("problem", "Problem")
+  .display_name("Create mesh")
+  .description("Generate the configured mesh.")
+  .category("ImmersX/Poisson");
 ```
 
 The constructor's `result` owns the solver. Connect it to `problem` on
@@ -203,7 +306,7 @@ coral::register_constructor<Parameters, const std::string &>(type_name)
   .mutex(parameter_acceptor_mutex);
 ```
 
-Use `register_parameter_type` for new parameter types. For a node that
+Use `register_parameter_type<Parameters>(type_name, label)` for new parameter types. For a node that
 constructs acceptors internally or calls initialization itself, add
 `.mutex(parameter_acceptor_mutex)` to its registration. This also covers
 the constructors that load a file directly for coupled Poisson–elasticity,
@@ -512,6 +615,11 @@ ctest --test-dir build-coral -R 'ImmersX.Coral.Graph' \
   --output-on-failure
 ```
 
+CTest runs the native Biot driver and the explicit Theta graph. With
+SUNDIALS it also checks the Poisson output from KINSOL and extracts pore
+pressure after an IDA solve. The 3D graphs check the mesh and diagnostic
+files from `fitted_vessel_3d.json` and the synthetic liver summary when
+the build includes VTK and the Gmsh API.
 CTest validates the three editor examples directly. The
 `ThreadedParameters2D` test uses four Coral workers in one process to
 construct two Poisson parameter objects, read a single file and check both

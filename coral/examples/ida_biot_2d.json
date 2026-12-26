@@ -1,0 +1,52 @@
+{
+  "plugin": {"MPI": {"enabled": true, "max_num_threads": 1}},
+  "workflow": {
+    "nodes": {
+      "0": {"type": "std::string", "qualified_id": "section", "value": "/Dynamic Biot/"},
+      "1": {"type": "ImmersX::DynamicBiotParameters<2>", "qualified_id": "biot_parameters"},
+      "2": {"type": "std::string", "qualified_id": "interval_section", "value": "/Interval/"},
+      "3": {"type": "ImmersX::TimeIntervalParameters", "qualified_id": "interval"},
+      "4": {"type": "std::string", "qualified_id": "ida_section", "value": "/IDA/"},
+      "5": {"type": "ImmersX::IDAParameters", "qualified_id": "ida_parameters"},
+      "6": {"type": "std::string", "qualified_id": "input_file", "value": "ida_biot_2d.prm"},
+      "7": {"type": "ImmersX::initialize_parameters<3>", "qualified_id": "initialize"},
+      "8": {"type": "ImmersX::DynamicBiotProblem<2>", "qualified_id": "problem"},
+      "9": {"type": "ImmersX::DynamicBiotProblem<2>::initialize", "qualified_id": "prepare"},
+      "10": {"type": "ImmersX::IDAAdapter::create", "qualified_id": "ida"},
+      "11": {"type": "std::string", "qualified_id": "prefix", "value": "biot"},
+      "12": {"type": "ImmersX::IDAAdapter::add_dynamic_biot<2>", "qualified_id": "fields"},
+      "13": {"type": "ImmersX::IDAAdapter::make_state", "qualified_id": "state"},
+      "14": {"type": "ImmersX::IDAAdapter::make_state", "qualified_id": "rate"},
+      "15": {"type": "ImmersX::IDAAdapter::add_dynamic_biot<2>::initialize", "qualified_id": "fill"},
+      "16": {"type": "ImmersX::IDAAdapter::solve", "qualified_id": "solve"},
+      "17": {"type": "ImmersX::IDAAdapter::add_dynamic_biot<2>::pore_pressure", "qualified_id": "pore_pressure"}
+    },
+    "edges": {
+      "0": {"source": 0, "source_output": 0, "target": 1, "target_input": 0},
+      "1": {"source": 2, "source_output": 0, "target": 3, "target_input": 0},
+      "2": {"source": 4, "source_output": 0, "target": 5, "target_input": 0},
+      "3": {"source": 1, "source_output": 0, "target": 7, "target_input": 0},
+      "4": {"source": 3, "source_output": 0, "target": 7, "target_input": 1},
+      "5": {"source": 5, "source_output": 0, "target": 7, "target_input": 2},
+      "6": {"source": 6, "source_output": 0, "target": 7, "target_input": 3},
+      "7": {"source": 7, "source_output": 0, "target": 8, "target_input": 0},
+      "8": {"source": 8, "source_output": 0, "target": 9, "target_input": 0},
+      "9": {"source": 7, "source_output": 1, "target": 10, "target_input": 0},
+      "10": {"source": 7, "source_output": 2, "target": 10, "target_input": 1},
+      "11": {"source": 10, "source_output": 0, "target": 12, "target_input": 0},
+      "12": {"source": 9, "source_output": 0, "target": 12, "target_input": 1},
+      "13": {"source": 11, "source_output": 0, "target": 12, "target_input": 2},
+      "14": {"source": 12, "source_output": 1, "target": 13, "target_input": 0},
+      "15": {"source": 12, "source_output": 1, "target": 14, "target_input": 0},
+      "16": {"source": 12, "source_output": 0, "target": 15, "target_input": 0},
+      "17": {"source": 9, "source_output": 0, "target": 15, "target_input": 1},
+      "18": {"source": 13, "source_output": 0, "target": 15, "target_input": 2},
+      "19": {"source": 14, "source_output": 0, "target": 15, "target_input": 3},
+      "20": {"source": 12, "source_output": 1, "target": 16, "target_input": 0},
+      "21": {"source": 15, "source_output": 0, "target": 16, "target_input": 1},
+      "22": {"source": 15, "source_output": 1, "target": 16, "target_input": 2},
+      "23": {"source": 12, "source_output": 0, "target": 17, "target_input": 0},
+      "24": {"source": 16, "source_output": 2, "target": 17, "target_input": 1}
+    }
+  }
+}

@@ -1,0 +1,26 @@
+subsection Dynamic Biot
+  set Output directory = output
+  set Output name = biot
+  set Dirichlet boundary ids = 0, 2, 3
+  set Neumann boundary ids = 1
+  set Pore pressure boundary ids = 0, 1, 2
+  set Flux boundary ids = 3
+  subsection Domain
+    set Grid generator = hyper_cube
+    set Grid generator arguments = 0:1:true
+    set Initial refinement = 1
+  end
+  subsection Functions
+    subsection Neumann boundary conditions 1
+      set Function expression = t; 0
+    end
+  end
+end
+subsection Interval
+  set Final time = 0.1
+  set Output time interval = 0.05
+end
+subsection Steps
+  set Number of time steps = 2
+  set Strategy = trapezoidal
+end
