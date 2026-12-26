@@ -1,0 +1,66 @@
+# Affine spatial fields isolate time error. All fields vary as exp(t).
+set dimension = 2
+set space dimension = 2
+
+subsection Dynamic Biot
+  set Write balances = true
+  set Dirichlet boundary ids = 0, 2, 3
+  set Neumann boundary ids = 1
+  set Pore pressure boundary ids = 0, 1, 2, 3
+  set Output directory = @TEST_OUTPUT_DIR@/dynamic-biot-temporal
+  set Write VTU = false
+  subsection Domain
+    set Grid generator arguments = 0:1:true
+    set Initial refinement = 1
+  end
+  subsection Material properties
+    subsection default
+      set Density = 2
+      set Shear modulus = 2
+      set Shear viscosity = 0.3
+      set Fiber modulus = 3
+      set Fiber viscosity = 0.6
+      set Fiber direction = 1, 1
+      set Bulk compliance = 0.005
+      set Bulk viscosity = 20
+      set Biot coefficient = 0.8
+      set Biot anisotropy = 0.4
+      set Storage coefficient = 0.3
+    end
+  end
+  subsection Functions
+    subsection Initial solution
+      set Function expression = 1.005*x+y; -y; 0.8*(1+x+y)-1.1; 1+x+y
+    end
+    subsection Initial velocity
+      set Function expression = 1.005*x+y; -y
+    end
+    subsection Exact solution
+      set Function expression = exp(t)*(1.005*x+y); -exp(t)*y; exp(t)*(0.8*(1+x+y)-1.1); exp(t)*(1+x+y)
+    end
+    subsection Dirichlet boundary conditions
+      set Function expression = exp(t)*(1.005*x+y); -exp(t)*y; 0; exp(t)*(1+x+y)
+    end
+    subsection Neumann boundary conditions
+      set Function expression = exp(t)*(5.7115-0.8*(2+y)); exp(t)*(3.2-0.2*(2+y))
+    end
+    subsection Right hand side
+      set Function expression = exp(t)*(2*(1.005*x+y)+1); exp(t)*(1-2*y)
+    end
+    subsection Fluid source
+      set Function expression = exp(t)*(0.3*(1+x+y)+0.204)
+    end
+  end
+  subsection Time
+    set Number of steps = 8
+    set Final time = 0.4
+  end
+  subsection Refinement
+    set Refine = time
+    set Number of refinement cycles = 4
+  end
+  subsection Error
+    set Compute errors = true
+    set Minimum L2 rates = 1.85, 1.85, 1.85
+  end
+end

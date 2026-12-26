@@ -10,8 +10,8 @@
 #ifndef immersx_navier_stokes_semidiscrete_h
 #define immersx_navier_stokes_semidiscrete_h
 
+#include <immersx/core/block_field.h>
 #include <immersx/core/contributor.h>
-#include <immersx/core/fe_space.h>
 #include <immersx/core/semidiscrete_pde_models.h>
 #include <immersx/core/weak_term.h>
 #include <immersx/physics/navier_stokes.h>
@@ -22,52 +22,6 @@
 
 namespace ImmersX
 {
-  namespace navier_stokes_detail
-  {
-    template <int dim, int spacedim, typename Extractor>
-    Field<dim, spacedim, Extractor>
-    make_block_field(
-      const FiniteElementSpaceView<dim, spacedim> &space,
-      const FieldId                                id,
-      const std::string                           &name,
-      const Extractor                             &extractor,
-      const dealii::types::global_dof_index        block_offset,
-      const dealii::types::global_dof_index        block_size,
-      const dealii::IndexSet                      &owned,
-      const dealii::IndexSet                      &relevant,
-      const dealii::AffineConstraints<double>     &native_constraints)
-    {
-      using GlobalIndex               = dealii::types::global_dof_index;
-      const auto               n_dofs = space.dof_handler().n_dofs();
-      std::vector<GlobalIndex> execution_indices(
-        n_dofs, std::numeric_limits<GlobalIndex>::max());
-      for (GlobalIndex i = 0; i < block_size; ++i)
-        execution_indices[block_offset + i] = i;
-
-      auto constraints = std::make_shared<dealii::AffineConstraints<double>>();
-      constraints->reinit(owned, relevant);
-      for (const auto &line : native_constraints.get_lines())
-        if (line.index >= block_offset &&
-            line.index < block_offset + block_size)
-          {
-            const auto row = line.index - block_offset;
-            constraints->add_line(row);
-            for (const auto &entry : line.entries)
-              if (entry.first >= block_offset &&
-                  entry.first < block_offset + block_size)
-                constraints->add_entry(row,
-                                       entry.first - block_offset,
-                                       entry.second);
-            constraints->set_inhomogeneity(row, line.inhomogeneity);
-          }
-      constraints->close();
-
-      return space.field(id, name, extractor)
-        .reindexed(
-          name, owned, relevant, std::move(execution_indices), constraints);
-    }
-  } // namespace navier_stokes_detail
-
   template <int dim, int spacedim = dim>
   struct NavierStokesFields
   {
@@ -118,26 +72,24 @@ namespace ImmersX
 
     auto space = std::make_shared<FiniteElementSpaceView<dim, spacedim>>(
       finite_element_space_view(problem));
-    const auto u = navier_stokes_detail::make_block_field(
-      *space,
-      velocity_id,
-      "velocity",
-      problem.velocity_extractor(),
-      0,
-      problem.velocity_block_size(),
-      problem.locally_owned_dofs_by_block()[0],
-      problem.locally_relevant_dofs_by_block()[0],
-      problem.constraints());
-    const auto p = navier_stokes_detail::make_block_field(
-      *space,
-      pressure_id,
-      "pressure",
-      problem.pressure_extractor(),
-      problem.velocity_block_size(),
-      problem.locally_owned_dofs_by_block()[1].size(),
-      problem.locally_owned_dofs_by_block()[1],
-      problem.locally_relevant_dofs_by_block()[1],
-      problem.constraints());
+    const auto u =
+      make_block_field(*space,
+                       velocity_id,
+                       "velocity",
+                       problem.velocity_extractor(),
+                       0,
+                       problem.velocity_block_size(),
+                       problem.locally_owned_dofs_by_block()[0],
+                       problem.locally_relevant_dofs_by_block()[0]);
+    const auto p =
+      make_block_field(*space,
+                       pressure_id,
+                       "pressure",
+                       problem.pressure_extractor(),
+                       problem.velocity_block_size(),
+                       problem.locally_owned_dofs_by_block()[1].size(),
+                       problem.locally_owned_dofs_by_block()[1],
+                       problem.locally_relevant_dofs_by_block()[1]);
     const auto v = test(u);
     const auto q = test(p);
 

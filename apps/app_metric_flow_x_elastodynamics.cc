@@ -198,7 +198,10 @@ namespace
     ParameterAcceptor::clear();
     FlowProblem            flow_problem(MPI_COMM_WORLD);
     TimeIntervalParameters flow_time("/", false);
-    FixedStepParameters    fixed_step("/", false);
+    FixedStepParameters    fixed_step("/MetricFlowSystem<1, 3>/Fixed step/");
+    fixed_step.offer_theta_method();
+    fixed_step.time_step_strategy = "trapezoidal";
+    fixed_step.number_of_steps    = 10;
     IDAParameters ida_parameters("/MetricFlowSystem<1, 3>/IDA parameters/",
                                  &flow_time);
     // The coupled solve uses one solid mesh, set by Domain/Initial refinement
@@ -1080,7 +1083,8 @@ namespace
       flow_time.initial_time);
     adapter.field(state, coupling_fields.fields().multiplier)     = 0.;
     adapter.field(state_dot, coupling_fields.fields().multiplier) = 0.;
-    if (ida_parameters.correction_type_at_initial_time == "use_y_dot")
+    if (!fixed_step.use_theta_method &&
+        ida_parameters.correction_type_at_initial_time == "use_y_dot")
       state_dot = 0.;
 
     const auto flow_output_name = metric_flow_parameter("Output filename");
@@ -1896,7 +1900,11 @@ namespace
         state = candidate;
       }
     flow_problem.open_output_files();
-    const auto accepted_steps = adapter.solve(state, state_dot);
+    const auto accepted_steps =
+      fixed_step.use_theta_method ?
+        adapter.solve_with_theta(
+          state, state_dot, fixed_step, 0, state_constraints.get()) :
+        adapter.solve(state, state_dot);
     if (physical_network)
       {
         auto flow_change = flow_problem.make_state();
@@ -1911,7 +1919,9 @@ namespace
                     << std::endl;
       }
     if (Utilities::MPI::this_mpi_process(MPI_COMM_WORLD) == 0)
-      std::cout << "MetricFlowX elastodynamics accepted IDA steps: "
+      std::cout << (fixed_step.use_theta_method ?
+                      "MetricFlowX elastodynamics accepted theta steps: " :
+                      "MetricFlowX elastodynamics accepted IDA steps: ")
                 << accepted_steps << std::endl;
     const auto &counts = solid_problem.assembly_statistics();
     const bool  root   = Utilities::MPI::this_mpi_process(MPI_COMM_WORLD) == 0;
