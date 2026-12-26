@@ -4,7 +4,8 @@
 #ifndef immersx_coral_local_co_refinement_h
 #define immersx_coral_local_co_refinement_h
 
-#include <coral.h>
+#include <immersx/coral/metadata.h>
+#include <immersx/coral/parameters.h>
 #include <immersx/grid/local_co_refinement.h>
 
 #include <functional>
