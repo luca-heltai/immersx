@@ -34,6 +34,11 @@ namespace
     ImmersX::TimeIntervalParameters time_parameters("/", false);
     ImmersX::IDAParameters          ida_parameters(
       "/MetricFlowSystem<1, 3>/IDA parameters/", &time_parameters);
+    ImmersX::FixedStepParameters fixed_step(
+      "/MetricFlowSystem<1, 3>/Fixed step/");
+    fixed_step.offer_theta_method();
+    fixed_step.time_step_strategy = "trapezoidal";
+    fixed_step.number_of_steps    = 10;
     problem.initialize_params(parameter_file);
     problem.setup();
 
@@ -58,7 +63,30 @@ namespace
         (void)state;
       });
 
-    adapter.solve(state, state_dot);
+    if (fixed_step.use_theta_method)
+      {
+        problem.open_output_files();
+        adapter.set_output_step([&](double              time,
+                                    const GlobalVector &y,
+                                    const GlobalVector &rate,
+                                    unsigned int) {
+          if (time_parameters.output_time_interval > 0.)
+            problem.write_output_step(time,
+                                      adapter.field(y, fields.fields().state),
+                                      &adapter.field(rate,
+                                                     fields.fields().state));
+        });
+        auto  positive = adapter.make_state();
+        auto &mask     = adapter.field(positive, fields.fields().state);
+        for (const auto component :
+             {Problem::Component::area, Problem::Component::area_trace})
+          for (const auto i : problem.component_dofs(component))
+            mask[i] = 2.;
+        positive.compress(dealii::VectorOperation::insert);
+        adapter.solve_with_theta(state, state_dot, fixed_step, 0, &positive);
+      }
+    else
+      adapter.solve(state, state_dot);
   }
 } // namespace
 

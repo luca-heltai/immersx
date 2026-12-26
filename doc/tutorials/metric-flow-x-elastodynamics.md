@@ -1,7 +1,8 @@
 # MetricFlowX and elastodynamics
 
 The `metric_flow_x_elastodynamics` application composes a 1D-in-3D
-MetricFlowX flow Problem and a 3D elastodynamics Problem in one IDA adapter.
+MetricFlowX flow Problem and a 3D elastodynamics Problem. The default
+time integrator is IDA.
 The runnable example uses one parameter file:
 
 ```text
@@ -112,11 +113,56 @@ multiplier output callbacks. MetricFlowX's separate `Output time interval`
 entry is an optional flow-file throttle; its default zero writes at every
 shared callback.
 
+To switch either `metric_flow_x` or `metric_flow_x_elastodynamics` to
+`ThetaMethodAdapter`, add this section to the input.
+
+```text
+subsection MetricFlowSystem<1, 3>
+  subsection Fixed step
+    set Use theta method = true
+    set Strategy = trapezoidal
+    set Policy = number_of_steps
+    set Number of time steps = 40
+    set Linear relative tolerance = 1e-10
+    set Linear absolute tolerance = 0
+  end
+end
+```
+
+With the time interval above, 40 steps give $\Delta t=0.0005$. Use
+`Strategy = backward_euler` for first-order integration. Alternatively,
+`Policy = fixed` uses `Time step` and shortens the last step as needed.
+The interval and output period still come from `IDA parameters`.
+The fixed-step solve reuses the configured linear solver and evaluates
+all coupled equations at the new endpoint. IDA's BDF order, error weights
+and adaptive step controls apply only to IDA.
+
+For each Newton correction $J\delta=b$, the iterative solver uses
+$\max(\text{atol},\text{rtol}\,\|b\|_2)$ with the two linear tolerances
+shown above. These defaults keep the target proportional to small loads.
+A positive absolute tolerance sets a floor. Keep it below the residual
+you need to resolve. IDA's relative Krylov cap does not apply to theta steps.
+
+Crank–Nicolson needs a consistent initial derivative. If the norm of the
+initial residual exceeds `Initial residual tolerance` (default $10^{-10}$),
+the adapter takes one backward Euler step before switching to the
+trapezoidal rule. During Newton iteration the solver halves a correction
+until both cell and trace areas are positive. The step fails if this
+requires a factor below `Minimum Newton damping` (default $10^{-8}$) or
+more than `Maximum Newton iterations` corrections (default 12).
+Newton stops when the residual norm falls below the larger of
+`Newton absolute tolerance` (default $10^{-10}$ for flow) and
+`Newton relative tolerance` (default $10^{-10}$) times the first
+residual norm of the step. The norm mixes pressure and flow equations. If you rescale the model, check the mass balance in the
+CSV and adjust the absolute tolerance under `Fixed step` as needed.
+A failed step stops the simulation. Reduce the fixed step if necessary.
+Output uses accepted step endpoints, including the final time. Align the
+step length with the output period to sample at the requested times.
+
 Migrate older ImmersX inputs by moving `/IDA/` or
 `/MetricFlowSystem<1, 3>/IDA/` into this section. Move the entries from
 `Time interval` into the same section and rename `Output time interval` to
-`Time interval between each output`. Remove `Fixed step`; this IDA-only
-application no longer declares it. Move the old `MetricFlowX coupled solver`
+`Time interval between each output`. Move the old `MetricFlowX coupled solver`
 selection to `IDA parameters/Linear solver/Type` (`iterative`, `umfpack`, or
 `mumps`). The solid shares the same time interval
 and IDA configuration. The IDA controls also include initial-condition
@@ -253,7 +299,7 @@ cells can keep different reference areas. The same Observable defines both
 the radial increment and the lift thickness. The multiplier has an independent
 scalar `FiniteElementSpace<1,3>` on the centerline triangulation. Its default
 `auto` selection follows the parsed MetricFlowX area degree. The application
-checks that the local scalar FE basis matches. The IDA adapter advances both Problems,
+checks that the local scalar FE basis matches. One time integrator advances both Problems,
 and output includes flow, solid, and multiplier fields.
 
 The solid can also be read from a mesh file, including a tetrahedral one:

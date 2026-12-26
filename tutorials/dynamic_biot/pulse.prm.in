@@ -1,0 +1,61 @@
+# A short transverse traction launches a wave into a bonded two-layer specimen.
+set dimension = 2
+set space dimension = 2
+
+subsection Dynamic Biot
+  set Write balances = true
+  set Dirichlet boundary ids = 2
+  set Neumann boundary ids = 1
+  set Pore pressure boundary ids = 4
+  set Output directory = @IMMERSX_BINARY_DIR@/biot-wave
+  set Output name = pulse
+  set Output every n steps = 1
+  subsection Domain
+    set Grid generator = @TEST_DATA_DIR@/tests/static_biot_two_materials.msh
+    set Initial refinement = 5
+  end
+  subsection Material properties
+    set Material tags by material id = 10: left, 20: right
+    subsection left
+      set Density = 1
+      set Shear modulus = 1
+      set Bulk compliance = 0.01
+      set Fiber modulus = 1
+      set Fiber direction = 1, 1
+      set Shear viscosity = 0.001
+      set Fiber viscosity = 0.002
+      set Bulk viscosity = 0.08
+      set Biot coefficient = 0.85
+      set Biot anisotropy = 0.3
+      set Storage coefficient = 0.08
+      set Axial mobility = 0.005
+      set Transverse mobility = 0.001
+      set Hydraulic direction = 1, 1
+    end
+    subsection right
+      set Density = 1.5
+      set Shear modulus = 3
+      set Bulk compliance = 0.005
+      set Fiber modulus = 4
+      set Fiber direction = 1, -1
+      set Shear viscosity = 0.015
+      set Fiber viscosity = 0.02
+      set Bulk viscosity = 0.4
+      set Biot coefficient = 0.85
+      set Biot anisotropy = 0.3
+      set Storage coefficient = 0.1
+      set Axial mobility = 0.01
+      set Transverse mobility = 0.001
+      set Hydraulic direction = 1, -1
+    end
+  end
+  subsection Functions
+    subsection Neumann boundary conditions 1
+      set Function expression = 0; if(t<0.16,0.12*sin(pi*t/0.16)^2*exp(-((y-0.42)/0.15)^2),0)
+    end
+  end
+  subsection Time
+    set Final time = 1.5
+    set Number of steps = 150
+  end
+end

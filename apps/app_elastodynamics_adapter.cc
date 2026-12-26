@@ -32,12 +32,11 @@ namespace
   void
   run_elastodynamics_adapter(const std::string &parameter_file)
   {
-    // IDA chooses the steps; the fixed-step controls are not used.
-    FixedStepParameters                     fixed_step("/", false);
-    ElastodynamicsParameters<dim, spacedim> parameters("/Elastodynamics/",
-                                                       nullptr,
-                                                       &fixed_step);
-    ParameterAcceptor                       linear_solver_parameters(
+    ElastodynamicsParameters<dim, spacedim> parameters("/Elastodynamics/");
+    auto &fixed_step = parameters.fixed_step_parameters;
+    fixed_step.offer_theta_method();
+    fixed_step.time_step_strategy = "trapezoidal";
+    ParameterAcceptor linear_solver_parameters(
       "/Elastodynamics/IDA/Linear solver/");
     std::string linear_solver = "iterative";
     linear_solver_parameters.add_parameter(
@@ -81,27 +80,32 @@ namespace
         else if (linear_solver == "mumps")
           adapter.set_linear_solver(Adapter::LinearSolver::mumps);
         const auto fields = adapter.add(problem, "elastodynamics");
-        adapter.set_output_step(
-          [&problem, &adapter, fields](const double        time,
-                                       const GlobalVector &state,
-                                       const GlobalVector &state_dot,
-                                       const unsigned int  step) {
-            problem.accept_state(adapter.field(state,
-                                               fields.fields().displacement),
-                                 adapter.field(state, fields.fields().velocity),
-                                 time,
-                                 step);
+        adapter.set_output_step([&problem, &adapter, fields, &parameters](
+                                  const double        time,
+                                  const GlobalVector &state,
+                                  const GlobalVector &state_dot,
+                                  const unsigned int  step) {
+          problem.accept_state(adapter.field(state,
+                                             fields.fields().displacement),
+                               adapter.field(state, fields.fields().velocity),
+                               time,
+                               step);
+          if (!parameters.fixed_step_parameters.use_theta_method ||
+              parameters.time_parameters.output_time_interval > 0.)
             problem.output_results();
-            (void)step;
-            (void)state_dot;
-          });
+          (void)step;
+          (void)state_dot;
+        });
 
         auto state     = adapter.make_state();
         auto state_dot = adapter.make_state();
         initialize_elastodynamics_adapter_state(
           adapter, fields, problem, state, state_dot);
 
-        adapter.solve(state, state_dot);
+        if (fixed_step.use_theta_method)
+          adapter.solve_with_theta(state, state_dot, fixed_step, cycle);
+        else
+          adapter.solve(state, state_dot);
         if (problem.dof_handler().get_fe().reference_cell().is_hyper_cube())
           problem.compute_error();
 
