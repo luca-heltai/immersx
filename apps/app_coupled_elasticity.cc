@@ -63,18 +63,7 @@ namespace
     ElasticityProblemParameters<3> par;
     VesselElasticityProblem<3>     problem3D(par);
     initialize_parameters(prm_file);
-    problem3D.run_timestep0();
-    problem3D.run_timestep();
-    if (par.time_mode == TimeMode::Dynamic ||
-        par.time_mode == TimeMode::QuasiStatic)
-      {
-        const auto  &time = par.time_parameters;
-        unsigned int step = 1;
-        for (; time.initial_time + step * time.time_step <=
-               time.final_time + 1.e-12 * time.time_step;
-             ++step)
-          problem3D.run_timestep(time.initial_time + step * time.time_step);
-      }
+    problem3D.run();
   }
 
 #ifdef ENABLE_COUPLED_PROBLEMS
