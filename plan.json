@@ -43,8 +43,6 @@
   },
   "harness_sha": "f62790f627b0f0a71aff0efaa061e86418e952e8",
   "schema_version": 1,
-  "selected": [
-    "f62790f627b0f0a71aff0efaa061e86418e952e8"
-  ],
+  "selected": [],
   "source_sha": "f62790f627b0f0a71aff0efaa061e86418e952e8"
 }
