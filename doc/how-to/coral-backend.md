@@ -53,6 +53,35 @@ The current stable problem names are `ImmersX::Poisson<dim,spacedim>`,
 `ImmersX::Elastodynamics<dim,spacedim>`. Their parameter objects and lifecycle
 operations are registered under the same dimension-qualified naming scheme.
 
+## Declare a solver operation
+
+Start with the public C++ signatures used by the application. In
+`coral/include/immersx/coral/register.h`, `register_poisson_types` first
+registers the parameter type. It then declares the solver constructor
+and each member in the order below. Here `Problem` is the concrete
+`ImmersX::PoissonSolver<dim, spacedim>` specialization.
+
+```cpp
+const auto name = poisson_name<dim, spacedim>();
+coral::register_constructor<Problem, const Parameters &>(name)
+  .input("parameters");
+coral::register_method(name + "::make_grid", &Problem::make_grid)
+  .receiver("problem");
+```
+
+The constructor's `result` owns the solver. Connect it to `problem` on
+`make_grid` and forward that method's `problem` output to `setup_fe`.
+Each mutable receiver forwards the same solver. A const method reads it
+without introducing another solver output. Select overloaded C++ members
+with an explicit member pointer cast, as in `output_results`.
+
+For a new free function, pass the stable operation ID and callable to
+`coral::register_function`, then name each parameter with `.input()` in
+source order. Set `.output()` only to customize a return value. Use
+`.metadata()` to share descriptions across generated specializations.
+After rebuilding, inspect the registry in every supported dimension and
+validate the native example before composing an MCP workflow.
+
 ## Discover operations and connect ports
 
 Use the SDK executable with the plugin for the desired ambient dimension.

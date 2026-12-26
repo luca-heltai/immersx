@@ -100,14 +100,14 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<Term>();
 
     if constexpr (dim == spacedim)
-      coral::NodeObject::register_function(
+      coral::register_function(
+        "ImmersX::known_source<" + std::to_string(spacedim) + "," + field_kind +
+          ">",
         std::function<Source(const Function &)>([](const Function &function) {
           return known_source_from_function<spacedim, Value>(function);
-        }),
-        {"ImmersX::known_source<" + std::to_string(spacedim) + "," +
-           field_kind + ">",
-         "function"},
-        method_metadata(
+        }))
+        .input("function")
+        .metadata(method_metadata(
           operation_prefix + "Known source",
           "Known source",
           field_kind + " boundary source. " + dimensions(dim, spacedim),
@@ -115,12 +115,14 @@ namespace ImmersX::Coral
           "KnownSource",
           "from_function"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("known_term", dim, spacedim, field_kind),
       TermFactory([](const Source &source, const Test &test_expression) {
         return ImmersX::known_term(source, test_expression);
-      }),
-      {operation_id("known_term", dim, spacedim, field_kind), "source", "test"},
-      method_metadata(
+      }))
+      .input("source")
+      .input("test")
+      .metadata(method_metadata(
         operation_prefix + "Known term",
         "Known term",
         field_kind + " test expression. " + dimensions(dim, spacedim),
@@ -128,35 +130,37 @@ namespace ImmersX::Coral
         "KnownTerm",
         "create"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("boundary_known_term", dim, spacedim, field_kind),
       BoundaryTermFactory([](const Term &term, const unsigned int boundary_id) {
         return term.on_boundary(boundary_id);
-      }),
-      {operation_id("boundary_known_term", dim, spacedim, field_kind),
-       "term",
-       "boundary_id"},
-      method_metadata(operation_prefix + "Boundary known term",
-                      "Boundary known term",
-                      field_kind + " field. " + dimensions(dim, spacedim),
-                      "Restrict a generic known term to one boundary id.",
-                      "KnownTerm",
-                      "on_boundary"));
+      }))
+      .input("term")
+      .input("boundary_id")
+      .metadata(
+        method_metadata(operation_prefix + "Boundary known term",
+                        "Boundary known term",
+                        field_kind + " field. " + dimensions(dim, spacedim),
+                        "Restrict a generic known term to one boundary id.",
+                        "KnownTerm",
+                        "on_boundary"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("add_known_term", dim, spacedim, field_kind),
       AddTermFactory(
         [](AdapterHandle     &adapter,
            const Term        &term,
-           const std::string &prefix) { (*adapter).add(term, prefix); }),
-      {operation_id("add_known_term", dim, spacedim, field_kind),
-       "adapter",
-       "term",
-       "prefix"},
-      method_metadata(operation_prefix + "Add known term to linear execution",
-                      "Add known term",
-                      "LinearAdapter",
-                      "Add a generic known source term to a linear execution.",
-                      "LinearExecution",
-                      "add_known_term"));
+           const std::string &prefix) { (*adapter).add(term, prefix); }))
+      .input("adapter")
+      .input("term")
+      .input("prefix")
+      .metadata(method_metadata(
+        operation_prefix + "Add known term to linear execution",
+        "Add known term",
+        "LinearAdapter",
+        "Add a generic known source term to a linear execution.",
+        "LinearExecution",
+        "add_known_term"));
   }
 
   template <int dim, int spacedim>
@@ -204,14 +208,16 @@ namespace ImmersX::Coral
     using AddDivergenceFactory        = std::function<
       void(AdapterHandle &, const DivergenceWeak &, const std::string &)>;
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("symmetric_gradient_term", dim, spacedim),
       SymmetricGradientFactory(
         [](const SymmetricGradient     &trial,
            const TestSymmetricGradient &test_expression) {
           return ImmersX::weak_term(trial, test_expression);
-        }),
-      {operation_id("symmetric_gradient_term", dim, spacedim), "trial", "test"},
-      method_metadata(
+        }))
+      .input("trial")
+      .input("test")
+      .metadata(method_metadata(
         "Weak term",
         "Weak term",
         "Vector symmetric gradient. " + dimensions(dim, spacedim),
@@ -219,13 +225,15 @@ namespace ImmersX::Coral
         "weak term.",
         "WeakTerm",
         "create"));
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("divergence_term", dim, spacedim),
       DivergenceFactory(
         [](const Divergence &trial, const TestDivergence &test_expression) {
           return ImmersX::weak_term(trial, test_expression);
-        }),
-      {operation_id("divergence_term", dim, spacedim), "trial", "test"},
-      method_metadata(
+        }))
+      .input("trial")
+      .input("test")
+      .metadata(method_metadata(
         "Weak term",
         "Weak term",
         "Vector divergence. " + dimensions(dim, spacedim),
@@ -234,32 +242,33 @@ namespace ImmersX::Coral
         "WeakTerm",
         "create"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("add_symmetric_gradient_term", dim, spacedim),
       AddSymmetricGradientFactory(
         [](AdapterHandle               &adapter,
            const SymmetricGradientWeak &term,
-           const std::string &prefix) { (*adapter).add(term, prefix); }),
-      {operation_id("add_symmetric_gradient_term", dim, spacedim),
-       "adapter",
-       "term",
-       "prefix"},
-      method_metadata(
+           const std::string &prefix) { (*adapter).add(term, prefix); }))
+      .input("adapter")
+      .input("term")
+      .input("prefix")
+      .metadata(method_metadata(
         "Add weak term to linear execution",
         "Add weak term",
         "Vector symmetric gradient. " + dimensions(dim, spacedim),
         "Add a generic symmetric-gradient weak term to a linear execution.",
         "LinearExecution",
         "add_weak_term"));
-    coral::NodeObject::register_function(
-      AddDivergenceFactory(
-        [](AdapterHandle        &adapter,
-           const DivergenceWeak &term,
-           const std::string    &prefix) { (*adapter).add(term, prefix); }),
-      {operation_id("add_divergence_term", dim, spacedim),
-       "adapter",
-       "term",
-       "prefix"},
-      method_metadata(
+    coral::register_function(operation_id("add_divergence_term", dim, spacedim),
+                             AddDivergenceFactory(
+                               [](AdapterHandle        &adapter,
+                                  const DivergenceWeak &term,
+                                  const std::string    &prefix) {
+                                 (*adapter).add(term, prefix);
+                               }))
+      .input("adapter")
+      .input("term")
+      .input("prefix")
+      .metadata(method_metadata(
         "Add weak term to linear execution",
         "Add weak term",
         "Vector divergence. " + dimensions(dim, spacedim),
@@ -287,39 +296,43 @@ namespace ImmersX::Coral
                                                dimensions(dim, spacedim) + ">");
     coral::NodeObject::register_output_type<StaticField>();
 
-    coral::NodeObject::register_function(
-      std::function<DomainHandle(const Parameters &)>(
-        [](const Parameters &parameters) {
-          return std::make_shared<DomainType>(parameters, MPI_COMM_WORLD);
-        }),
-      {operation_id("create_domain", dim, spacedim), "parameters"},
-      method_metadata("Create domain",
-                      "Domain",
-                      "Owned domain. " + dimensions(dim, spacedim),
-                      "Create a generic owning computational domain.",
-                      "Domain",
-                      "create"));
+    coral::register_function(operation_id("create_domain", dim, spacedim),
+                             std::function<DomainHandle(const Parameters &)>(
+                               [](const Parameters &parameters) {
+                                 return std::make_shared<DomainType>(
+                                   parameters, MPI_COMM_WORLD);
+                               }))
+      .input("parameters")
+      .metadata(method_metadata("Create domain",
+                                "Domain",
+                                "Owned domain. " + dimensions(dim, spacedim),
+                                "Create a generic owning computational domain.",
+                                "Domain",
+                                "create"));
 
-    coral::NodeObject::register_function(
-      std::function<void(DomainHandle &)>(
-        [](DomainHandle &domain) { domain->make_grid(); }),
-      {operation_id("generate_domain", dim, spacedim), "domain"},
-      method_metadata("Generate domain",
-                      "Generate domain",
-                      "Owned domain. " + dimensions(dim, spacedim),
-                      "Generate the mesh in an owned domain.",
-                      "Domain",
-                      "make_grid"));
+    coral::register_function(operation_id("generate_domain", dim, spacedim),
+                             std::function<void(DomainHandle &)>(
+                               [](DomainHandle &domain) {
+                                 domain->make_grid();
+                               }))
+      .input("domain")
+      .metadata(method_metadata("Generate domain",
+                                "Generate domain",
+                                "Owned domain. " + dimensions(dim, spacedim),
+                                "Generate the mesh in an owned domain.",
+                                "Domain",
+                                "make_grid"));
 
-    coral::NodeObject::register_function(
-      std::function<Triangulation(const DomainHandle &)>(
-        [](const DomainHandle &domain) {
-          Triangulation triangulation;
-          triangulation.copy_triangulation(domain->triangulation());
-          return triangulation;
-        }),
-      {operation_id("triangulation", dim, spacedim), "domain"},
-      method_metadata(
+    coral::register_function(operation_id("triangulation", dim, spacedim),
+                             std::function<Triangulation(const DomainHandle &)>(
+                               [](const DomainHandle &domain) {
+                                 Triangulation triangulation;
+                                 triangulation.copy_triangulation(
+                                   domain->triangulation());
+                                 return triangulation;
+                               }))
+      .input("domain")
+      .metadata(method_metadata(
         "Triangulation",
         "Triangulation",
         "From domain. " + dimensions(dim, spacedim),
@@ -327,13 +340,15 @@ namespace ImmersX::Coral
         "Domain",
         "triangulation"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("static_scalar_field", dim, spacedim),
       std::function<StaticField(const DomainHandle &, const std::string &)>(
         [](const DomainHandle &domain, const std::string &name) {
           return domain->field(name);
-        }),
-      {operation_id("static_scalar_field", dim, spacedim), "domain", "name"},
-      method_metadata(
+        }))
+      .input("domain")
+      .input("name")
+      .metadata(method_metadata(
         "Static scalar field",
         "Static scalar field",
         "Domain field. " + dimensions(dim, spacedim),
@@ -351,15 +366,15 @@ namespace ImmersX::Coral
     using SpaceHandle  = std::shared_ptr<Space>;
     using DomainHandle = std::shared_ptr<ImmersX::Domain<dim, spacedim>>;
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("space_from_domain", dim, spacedim),
       std::function<SpaceHandle(const DomainHandle &, const Parameters &)>(
         [](const DomainHandle &domain, const Parameters &parameters) {
           return std::make_shared<Space>(domain->triangulation(), parameters);
-        }),
-      {operation_id("space_from_domain", dim, spacedim),
-       "domain",
-       "parameters"},
-      method_metadata(
+        }))
+      .input("domain")
+      .input("parameters")
+      .metadata(method_metadata(
         "Create finite element space",
         "Create finite element space",
         "From domain. " + dimensions(dim, spacedim),
@@ -430,7 +445,8 @@ namespace ImmersX::Coral
     using AddStaticWeakFactory = std::function<
       void(AdapterHandle &, const StaticWeakTerm &, const std::string &)>;
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("register_field", dim, spacedim, "Scalar"),
       std::function<
         ScalarField(AdapterHandle &, const ScalarField &, const std::string &)>(
         [](AdapterHandle     &adapter,
@@ -444,12 +460,11 @@ namespace ImmersX::Coral
               return make_amg_preconditioner(linearized_matrix, reinit_vector);
             });
           return registered_field;
-        }),
-      {operation_id("register_field", dim, spacedim, "Scalar"),
-       "adapter",
-       "field",
-       "prefix"},
-      method_metadata(
+        }))
+      .input("adapter")
+      .input("field")
+      .input("prefix")
+      .metadata(method_metadata(
         "Register algebraic field",
         "Register algebraic field",
         "Scalar field. " + dimensions(dim, spacedim),
@@ -458,7 +473,8 @@ namespace ImmersX::Coral
         "LinearExecution",
         "register_algebraic_field"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("add_scalar_robin", dim, spacedim),
       std::function<void(AdapterHandle &,
                          const ScalarField &,
                          const PoissonParameters<dim, spacedim> &)>(
@@ -486,12 +502,11 @@ namespace ImmersX::Coral
               },
               [](const auto) { return 1.; }),
             "robin");
-        }),
-      {operation_id("add_scalar_robin", dim, spacedim),
-       "adapter",
-       "field",
-       "parameters"},
-      method_metadata(
+        }))
+      .input("adapter")
+      .input("field")
+      .input("parameters")
+      .metadata(method_metadata(
         "Add scalar Robin boundary",
         "Add scalar Robin boundary",
         dimensions(dim, spacedim),
@@ -499,23 +514,24 @@ namespace ImmersX::Coral
         "LinearExecution",
         "add_robin"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("gradient_term", dim, spacedim),
       WeakFactory([](const Gradient               &gradient,
                      const TestGradientExpression &test_gradient) {
         return ImmersX::weak_term(gradient, test_gradient);
-      }),
-      {operation_id("gradient_term", dim, spacedim),
-       "trial_gradient",
-       "test_gradient"},
-      method_metadata("Weak term",
-                      "Weak term",
-                      "Scalar gradient / scalar test expression. " +
-                        dimensions(dim, spacedim),
-                      "Build a generic scalar gradient weak term.",
-                      "WeakTerm",
-                      "create"));
+      }))
+      .input("trial_gradient")
+      .input("test_gradient")
+      .metadata(method_metadata("Weak term",
+                                "Weak term",
+                                "Scalar gradient / scalar test expression. " +
+                                  dimensions(dim, spacedim),
+                                "Build a generic scalar gradient weak term.",
+                                "WeakTerm",
+                                "create"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("parsed_term", dim, spacedim),
       ParsedWeakFactory(
         [](const ParsedRhs &rhs, const TestExpression &test_expression) {
           AssertThrow(rhs.value != nullptr,
@@ -528,9 +544,10 @@ namespace ImmersX::Coral
               return function->value(context.point);
             });
           return ImmersX::known_term(source, test_expression);
-        }),
-      {operation_id("parsed_term", dim, spacedim), "rhs", "test"},
-      method_metadata(
+        }))
+      .input("rhs")
+      .input("test")
+      .metadata(method_metadata(
         "Weak term",
         "Weak term",
         "Scalar parsed-function RHS / scalar test. " +
@@ -539,15 +556,17 @@ namespace ImmersX::Coral
         "WeakTerm",
         "create"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("static_term", dim, spacedim),
       StaticWeakFactory(
         [](const auto &rhs, const TestExpression &test_expression) {
           return ImmersX::weak_term(ImmersX::frozen(rhs.field(),
                                                     rhs.coefficients()),
                                     test_expression);
-        }),
-      {operation_id("static_term", dim, spacedim), "rhs", "test"},
-      method_metadata(
+        }))
+      .input("rhs")
+      .input("test")
+      .metadata(method_metadata(
         "Weak term",
         "Weak term",
         "Scalar static-field RHS / scalar test. " + dimensions(dim, spacedim),
@@ -556,41 +575,44 @@ namespace ImmersX::Coral
         "WeakTerm",
         "create"));
 
-    coral::NodeObject::register_function(
-      AddWeakFactory(
-        [](AdapterHandle     &adapter,
-           const Weak        &weak,
-           const std::string &prefix) { (*adapter).add(weak, prefix); }),
-      {operation_id("add_gradient_term", dim, spacedim),
-       "adapter",
-       "term",
-       "prefix"},
-      method_metadata("Add weak term to linear execution",
-                      "Add weak term",
-                      "LinearAdapter",
-                      "Add a generic WeakTerm to a linear execution.",
-                      "LinearExecution",
-                      "add_weak_term"));
+    coral::register_function(operation_id("add_gradient_term", dim, spacedim),
+                             AddWeakFactory([](AdapterHandle     &adapter,
+                                               const Weak        &weak,
+                                               const std::string &prefix) {
+                               (*adapter).add(weak, prefix);
+                             }))
+      .input("adapter")
+      .input("term")
+      .input("prefix")
+      .metadata(method_metadata("Add weak term to linear execution",
+                                "Add weak term",
+                                "LinearAdapter",
+                                "Add a generic WeakTerm to a linear execution.",
+                                "LinearExecution",
+                                "add_weak_term"));
 
-    coral::NodeObject::register_function(
-      AddStaticWeakFactory(
-        [](AdapterHandle        &adapter,
-           const StaticWeakTerm &term,
-           const std::string    &prefix) { (*adapter).add(term, prefix); }),
-      {operation_id("add_static_term", dim, spacedim),
-       "adapter",
-       "term",
-       "prefix"},
-      method_metadata("Add weak term to linear execution",
-                      "Add weak term",
-                      "Static-field RHS. " + dimensions(dim, spacedim),
-                      "Add a known imported-field RHS to a linear execution.",
-                      "LinearExecution",
-                      "add_weak_term"));
+    coral::register_function(operation_id("add_static_term", dim, spacedim),
+                             AddStaticWeakFactory(
+                               [](AdapterHandle        &adapter,
+                                  const StaticWeakTerm &term,
+                                  const std::string    &prefix) {
+                                 (*adapter).add(term, prefix);
+                               }))
+      .input("adapter")
+      .input("term")
+      .input("prefix")
+      .metadata(
+        method_metadata("Add weak term to linear execution",
+                        "Add weak term",
+                        "Static-field RHS. " + dimensions(dim, spacedim),
+                        "Add a known imported-field RHS to a linear execution.",
+                        "LinearExecution",
+                        "add_weak_term"));
 
     using VectorField =
       ImmersX::Field<dim, spacedim, dealii::FEValuesExtractors::Vector>;
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("register_field", dim, spacedim, "Vector"),
       std::function<
         VectorField(AdapterHandle &, const VectorField &, const std::string &)>(
         [](AdapterHandle     &adapter,
@@ -599,12 +621,11 @@ namespace ImmersX::Coral
           return (*adapter)
             .add(ImmersX::algebraic_field(field), prefix)
             .fields();
-        }),
-      {operation_id("register_field", dim, spacedim, "Vector"),
-       "adapter",
-       "field",
-       "prefix"},
-      method_metadata(
+        }))
+      .input("adapter")
+      .input("field")
+      .input("prefix")
+      .metadata(method_metadata(
         "Register algebraic field",
         "Register algebraic field",
         "Vector field. " + dimensions(dim, spacedim),

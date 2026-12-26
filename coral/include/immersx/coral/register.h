@@ -176,13 +176,15 @@ namespace ImmersX::Coral
 
     const auto metadata =
       field_metadata("Scalar field", "Scalar field", dim, spacedim);
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("scalar_field", dim, spacedim),
       std::function<Field(const Space &, const std::string &)>(
         [](const Space &space, const std::string &name) {
           return ImmersX::scalar_field(space, name);
-        }),
-      {operation_id("scalar_field", dim, spacedim), "space", "name"},
-      metadata);
+        }))
+      .input("space")
+      .input("name")
+      .metadata(metadata);
 
     coral::RegistryMetadata registered_metadata = method_metadata(
       "Registered scalar field",
@@ -192,19 +194,19 @@ namespace ImmersX::Coral
       "Bind a semantic FieldId to a scalar field description.",
       "FiniteElementSpace",
       "field");
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("registered_scalar_field", dim, spacedim),
       std::function<
         Field(const Space &, const ImmersX::FieldId &, const std::string &)>(
         [](const Space            &space,
            const ImmersX::FieldId &id,
            const std::string      &name) {
           return space.field(id, name, dealii::FEValuesExtractors::Scalar(0));
-        }),
-      {operation_id("registered_scalar_field", dim, spacedim),
-       "space",
-       "field",
-       "name"},
-      registered_metadata);
+        }))
+      .input("space")
+      .input("field")
+      .input("name")
+      .metadata(registered_metadata);
   }
 
   template <int dim, int spacedim>
@@ -222,13 +224,15 @@ namespace ImmersX::Coral
 
     const auto metadata =
       field_metadata("Vector field", "Vector field", dim, spacedim);
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("vector_field", dim, spacedim),
       std::function<Field(const Space &, const std::string &)>(
         [](const Space &space, const std::string &name) {
           return ImmersX::vector_field(space, name);
-        }),
-      {operation_id("vector_field", dim, spacedim), "space", "name"},
-      metadata);
+        }))
+      .input("space")
+      .input("name")
+      .metadata(metadata);
   }
 
   template <int dim, int spacedim>
@@ -322,10 +326,11 @@ namespace ImmersX::Coral
       "ImmersX::Observable<" + dimensions(dim, spacedim) + "," + field_kind +
       "," + observable_kind + ">");
     coral::NodeObject::register_output_type<Observable>();
-    coral::NodeObject::register_function(
-      std::function<Observable(const Field &)>(function),
-      {operation_id(observable_kind, dim, spacedim, field_kind), "field"},
-      field_observable_metadata(
+    coral::register_function(
+      operation_id(observable_kind, dim, spacedim, field_kind),
+      std::function<Observable(const Field &)>(function))
+      .input("field")
+      .metadata(field_observable_metadata(
         operation, field_kind, observable_kind, dim, spacedim));
   }
 
@@ -402,15 +407,16 @@ namespace ImmersX::Coral
     }();
     coral::detail::set_type_alias<Expression>(type_name);
     coral::NodeObject::register_output_type<Expression>();
-    coral::NodeObject::register_function(
-      std::function<Expression(const Test &)>(function),
-      {operation_id("test_" + observable_kind, dim, spacedim, field_kind),
-       "expression"},
-      expression_metadata(operation,
-                          field_kind + " test expression",
-                          "Apply " + observable_kind + " to a test expression.",
-                          dim,
-                          spacedim));
+    coral::register_function(
+      operation_id("test_" + observable_kind, dim, spacedim, field_kind),
+      std::function<Expression(const Test &)>(function))
+      .input("expression")
+      .metadata(expression_metadata(operation,
+                                    field_kind + " test expression",
+                                    "Apply " + observable_kind +
+                                      " to a test expression.",
+                                    dim,
+                                    spacedim));
   }
 
   template <int dim, int spacedim, typename Extractor>
@@ -425,16 +431,19 @@ namespace ImmersX::Coral
                                         dimensions(dim, spacedim) + "," +
                                         field_kind + ">");
     coral::NodeObject::register_output_type<Test>();
-    coral::NodeObject::register_function(
-      std::function<Test(const Field &)>(
-        [](const Field &field) { return ImmersX::test(field); }),
-      {operation_id("test", dim, spacedim, field_kind), "field"},
-      expression_metadata("Test",
-                          field_kind + " test expression",
-                          "Create the residual test expression for a " +
-                            field_kind + " field.",
-                          dim,
-                          spacedim));
+    coral::register_function(operation_id("test", dim, spacedim, field_kind),
+                             std::function<Test(const Field &)>(
+                               [](const Field &field) {
+                                 return ImmersX::test(field);
+                               }))
+      .input("field")
+      .metadata(
+        expression_metadata("Test",
+                            field_kind + " test expression",
+                            "Create the residual test expression for a " +
+                              field_kind + " field.",
+                            dim,
+                            spacedim));
 
     register_test_expression_operation<dim, spacedim, Extractor>(
       field_kind, "Value", "value", [](const auto &expression) {
@@ -525,33 +534,36 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<Function>();
     register_parameter_type<ParsedFunction>(
       "ImmersX::ModulatedParsedFunction<" + std::to_string(spacedim) + ">");
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::constant<" + std::to_string(spacedim) + ">",
       std::function<Function(double)>([](const double value) {
         return Function{
           std::make_shared<const dealii::Functions::ConstantFunction<spacedim>>(
             value)};
-      }),
-      {"ImmersX::constant<" + std::to_string(spacedim) + ">", "value"},
-      method_metadata("Constant function",
-                      "Constant function",
-                      std::to_string(spacedim) + "D",
-                      "Create a scalar constant function.",
-                      "Function",
-                      "constant"));
-    coral::NodeObject::register_function(
+      }))
+      .input("value")
+      .metadata(method_metadata("Constant function",
+                                "Constant function",
+                                std::to_string(spacedim) + "D",
+                                "Create a scalar constant function.",
+                                "Function",
+                                "constant"));
+    coral::register_function(
+      "ImmersX::vector_constant<" + std::to_string(spacedim) + ">",
       std::function<Function(const std::vector<double> &)>(
         [](const std::vector<double> &values) {
           return Function{std::make_shared<
             const dealii::Functions::ConstantFunction<spacedim>>(values)};
-        }),
-      {"ImmersX::vector_constant<" + std::to_string(spacedim) + ">", "values"},
-      method_metadata("Constant function",
-                      "Constant function",
-                      std::to_string(spacedim) + "D vector",
-                      "Create a vector-valued constant function.",
-                      "Function",
-                      "constant"));
-    coral::NodeObject::register_function(
+        }))
+      .input("values")
+      .metadata(method_metadata("Constant function",
+                                "Constant function",
+                                std::to_string(spacedim) + "D vector",
+                                "Create a vector-valued constant function.",
+                                "Function",
+                                "constant"));
+    coral::register_function(
+      "ImmersX::parsed_function<" + std::to_string(spacedim) + ">",
       std::function<Function(const std::string &)>(
         [](const std::string &expression) {
           using FunctionParser = dealii::FunctionParser<spacedim>;
@@ -559,23 +571,23 @@ namespace ImmersX::Coral
             expression,
             function_parser_constants(),
             FunctionParser::default_variable_names() + ",t")};
-        }),
-      {"ImmersX::parsed_function<" + std::to_string(spacedim) + ">",
-       "expression"},
-      method_metadata("Parsed function",
-                      "Parsed function",
-                      "Expression. " + std::to_string(spacedim) + "D",
-                      "Create a scalar parsed function from one expression.",
-                      "Function",
-                      "parsed"));
-    coral::NodeObject::register_function(
-      std::function<Function(const ParsedFunction &)>(
-        [](const ParsedFunction &function) {
-          return Function{function.function_handle()};
-        }),
-      {"ImmersX::parameterized_function<" + std::to_string(spacedim) + ">",
-       "function"},
-      method_metadata(
+        }))
+      .input("expression")
+      .metadata(
+        method_metadata("Parsed function",
+                        "Parsed function",
+                        "Expression. " + std::to_string(spacedim) + "D",
+                        "Create a scalar parsed function from one expression.",
+                        "Function",
+                        "parsed"));
+    coral::register_function("ImmersX::parameterized_function<" +
+                               std::to_string(spacedim) + ">",
+                             std::function<Function(const ParsedFunction &)>(
+                               [](const ParsedFunction &function) {
+                                 return Function{function.function_handle()};
+                               }))
+      .input("function")
+      .metadata(method_metadata(
         "Parsed function",
         "Parsed function",
         "Parameterized. " + std::to_string(spacedim) + "D",
@@ -591,26 +603,28 @@ namespace ImmersX::Coral
     using Field      = ImmersX::Field<dim, spacedim, Extractor>;
     using Conditions = ImmersX::BoundaryConditions<dim, spacedim>;
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("boundary_conditions", dim, spacedim, field_kind),
       std::function<Conditions(const Field &)>(
-        [](const Field &field) { return Conditions(field); }),
-      {operation_id("boundary_conditions", dim, spacedim, field_kind), "field"},
-      boundary_condition_metadata("Boundary conditions",
-                                  field_kind + " field",
-                                  "Select boundary conditions for a " +
-                                    field_kind + " field.",
-                                  dim,
-                                  spacedim));
-    coral::NodeObject::register_function(
+        [](const Field &field) { return Conditions(field); }))
+      .input("field")
+      .metadata(
+        boundary_condition_metadata("Boundary conditions",
+                                    field_kind + " field",
+                                    "Select boundary conditions for a " +
+                                      field_kind + " field.",
+                                    dim,
+                                    spacedim));
+    coral::register_function(
+      operation_id("apply_boundary_conditions", dim, spacedim, field_kind),
       std::function<Field(const Conditions &, const Field &)>(
         [](const Conditions &conditions, const Field &field) {
           conditions.update(0.);
           return field;
-        }),
-      {operation_id("apply_boundary_conditions", dim, spacedim, field_kind),
-       "conditions",
-       "field"},
-      boundary_condition_metadata(
+        }))
+      .input("conditions")
+      .input("field")
+      .metadata(boundary_condition_metadata(
         "Apply boundary conditions",
         field_kind + " field",
         "Apply the selected boundary conditions to a " + field_kind + " field.",
@@ -627,7 +641,8 @@ namespace ImmersX::Coral
     coral::detail::set_type_alias<Conditions>("ImmersX::BoundaryConditions<" +
                                               dimensions(dim, spacedim) + ">");
     coral::NodeObject::register_output_type<Conditions>();
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("dirichlet", dim, spacedim),
       std::function<
         Conditions(const Conditions &, const unsigned int, const Function &)>(
         [](const Conditions  &conditions,
@@ -636,12 +651,11 @@ namespace ImmersX::Coral
           auto result = conditions;
           result.add_dirichlet(boundary_id, function.value);
           return result;
-        }),
-      {operation_id("dirichlet", dim, spacedim),
-       "conditions",
-       "boundary_id",
-       "function"},
-      boundary_condition_metadata(
+        }))
+      .input("conditions")
+      .input("boundary_id")
+      .input("function")
+      .metadata(boundary_condition_metadata(
         "Dirichlet boundary condition",
         "Scalar or vector field",
         "Add a Dirichlet boundary condition to the selected field.",
@@ -667,13 +681,15 @@ namespace ImmersX::Coral
   {
     using Scaled = std::decay_t<decltype(std::declval<double>() *
                                          std::declval<const Expression &>())>;
-    coral::NodeObject::register_function(
-      std::function<Scaled(double, const Expression &)>(
-        [](const double coefficient, const Expression &expression) {
-          return coefficient * expression;
-        }),
-      {id, "coefficient", "term"},
-      expression_metadata(
+    coral::register_function(id,
+                             std::function<Scaled(double, const Expression &)>(
+                               [](const double      coefficient,
+                                  const Expression &expression) {
+                                 return coefficient * expression;
+                               }))
+      .input("coefficient")
+      .input("term")
+      .metadata(expression_metadata(
         "Scale term", variant_name, description, dim, spacedim));
   }
 
@@ -692,15 +708,15 @@ namespace ImmersX::Coral
                                            dimensions(dim, spacedim) + "," +
                                            field_kind + ">");
     coral::NodeObject::register_output_type<Product>();
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("nonlinear_product", dim, spacedim, field_kind),
       std::function<Product(const Gradient &, const Field &)>(
         [](const Gradient &gradient, const Field &field) {
           return gradient * field;
-        }),
-      {operation_id("nonlinear_product", dim, spacedim, field_kind),
-       "gradient",
-       "field"},
-      expression_metadata(
+        }))
+      .input("gradient")
+      .input("field")
+      .metadata(expression_metadata(
         "Nonlinear product",
         variant_name,
         "Build the nonlinear gradient-times-field term used by convection.",
@@ -788,8 +804,7 @@ namespace ImmersX::Coral
     const std::string triangulation_name = "dealii::Triangulation<" +
                                            std::to_string(dim) + ", " +
                                            std::to_string(spacedim) + ">";
-    coral::detail::set_type_alias<Triangulation>(triangulation_name);
-    coral::NodeObject::register_type<Triangulation>();
+    coral::register_constructor<Triangulation>(triangulation_name);
 
 #  if DEAL_II_VERSION_GTE(9, 8, 0)
     const Writer writer = &dealii::VTKWrappers::write_vtk<dim, spacedim>;
@@ -802,52 +817,53 @@ namespace ImmersX::Coral
       (dim == spacedim ? "" : " in " + std::to_string(spacedim) + "D");
 
     const auto metadata = [dimension_name](const std::string &variant) {
-      return coral::RegistryMetadata{"Write VTK",
-                                     "Write VTK",
-                                     variant + ". " + dimension_name,
-                                     "Write a deal.II triangulation to a VTK "
-                                     "file."};
+      coral::RegistryMetadata fields;
+      fields.operation    = "Write VTK";
+      fields.display_name = "Write VTK";
+      fields.variant_name = variant + ". " + dimension_name;
+      fields.description  = "Write a deal.II triangulation to a VTK file.";
+      return fields;
     };
 
-    coral::NodeObject::register_function(
-      std::function<void(const std::string &,
-                         const Triangulation &,
-                         const std::string &,
-                         const std::string &,
-                         const std::string &)>(writer),
-      {operation_id("write_vtk_all_ids", dim, spacedim),
-       "vtk_filename",
-       "triangulation",
-       "material_id_field",
-       "boundary_id_field",
-       "manifold_id_field"},
-      metadata("All id fields"));
+    coral::register_function(operation_id("write_vtk_all_ids", dim, spacedim),
+                             std::function<void(const std::string &,
+                                                const Triangulation &,
+                                                const std::string &,
+                                                const std::string &,
+                                                const std::string &)>(writer))
+      .input("vtk_filename")
+      .input("triangulation")
+      .input("material_id_field")
+      .input("boundary_id_field")
+      .input("manifold_id_field")
+      .metadata(metadata("All id fields"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("write_vtk", dim, spacedim),
       std::function<void(const std::string &, const Triangulation &)>(
         [writer](const std::string &vtk_filename, const Triangulation &tria) {
           writer(vtk_filename, tria, "", "", "");
-        }),
-      {operation_id("write_vtk", dim, spacedim),
-       "vtk_filename",
-       "triangulation"},
-      metadata("Default id fields"));
+        }))
+      .input("vtk_filename")
+      .input("triangulation")
+      .metadata(metadata("Default id fields"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("write_vtk_material", dim, spacedim),
       std::function<
         void(const std::string &, const Triangulation &, const std::string &)>(
         [writer](const std::string   &vtk_filename,
                  const Triangulation &tria,
                  const std::string   &material_id_field) {
           writer(vtk_filename, tria, material_id_field, "", "");
-        }),
-      {operation_id("write_vtk_material", dim, spacedim),
-       "vtk_filename",
-       "triangulation",
-       "material_id_field"},
-      metadata("Material id field"));
+        }))
+      .input("vtk_filename")
+      .input("triangulation")
+      .input("material_id_field")
+      .metadata(metadata("Material id field"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("write_vtk_material_boundary", dim, spacedim),
       std::function<void(const std::string &,
                          const Triangulation &,
                          const std::string &,
@@ -857,13 +873,12 @@ namespace ImmersX::Coral
                  const std::string   &material_id_field,
                  const std::string   &boundary_id_field) {
           writer(vtk_filename, tria, material_id_field, boundary_id_field, "");
-        }),
-      {operation_id("write_vtk_material_boundary", dim, spacedim),
-       "vtk_filename",
-       "triangulation",
-       "material_id_field",
-       "boundary_id_field"},
-      metadata("Material and boundary id fields"));
+        }))
+      .input("vtk_filename")
+      .input("triangulation")
+      .input("material_id_field")
+      .input("boundary_id_field")
+      .metadata(metadata("Material and boundary id fields"));
   }
 #endif
 
@@ -985,12 +1000,12 @@ namespace ImmersX::Coral
       initialize_parameter_file(file_name);
     };
 
-    std::vector<std::string> argument_names;
-    argument_names.reserve(sizeof...(I) + 2);
-    argument_names.emplace_back("ImmersX::initialize_parameters<" +
-                                std::to_string(sizeof...(I)) + ">");
-    (argument_names.push_back("parameter_" + std::to_string(I + 1)), ...);
-    argument_names.emplace_back("parameter_file");
+    auto registration =
+      coral::register_function("ImmersX::initialize_parameters<" +
+                                 std::to_string(sizeof...(I)) + ">",
+                               function);
+    (registration.input("parameter_" + std::to_string(I + 1)), ...);
+    registration.input("parameter_file");
 
     coral::RegistryMetadata metadata;
     metadata.operation    = "Initialize parameters";
@@ -1001,7 +1016,7 @@ namespace ImmersX::Coral
     metadata.description =
       "Initialize all live ParameterAcceptor objects from a parameter file.";
 
-    coral::NodeObject::register_function(function, argument_names, metadata);
+    registration.metadata(metadata);
   }
 
   template <std::size_t... Arity>
@@ -1025,9 +1040,8 @@ namespace ImmersX::Coral
     static_assert(std::is_base_of_v<dealii::ParameterAcceptor, Parameters>,
                   "Coral parameter types must derive from ParameterAcceptor.");
 
-    coral::detail::set_type_alias<Parameters>(type_name);
-    coral::NodeObject::register_type<Parameters, const std::string &>(
-      "subsection");
+    coral::register_constructor<Parameters, const std::string &>(type_name)
+      .input("subsection");
     coral::NodeObject::register_base<Parameters, dealii::ParameterAcceptor>();
   }
 
@@ -1068,14 +1082,16 @@ namespace ImmersX::Coral
       "Create an owning finite element space on an existing geometry.";
     create_metadata.class_name  = "FiniteElementSpace";
     create_metadata.method_name = "create";
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("space_from_view", dim, spacedim),
       std::function<OwnedSpace(const View &, const Parameters &)>(
         [](const View &view, const Parameters &parameters) {
           return std::make_shared<Space>(view.distributed_triangulation(),
                                          parameters);
-        }),
-      {operation_id("space_from_view", dim, spacedim), "source", "parameters"},
-      create_metadata);
+        }))
+      .input("source")
+      .input("parameters")
+      .metadata(create_metadata);
 
     coral::RegistryMetadata view_metadata;
     view_metadata.operation    = "Finite element space";
@@ -1086,11 +1102,13 @@ namespace ImmersX::Coral
       "Expose the non-owning view of an owning finite element space.";
     view_metadata.class_name  = "FiniteElementSpace";
     view_metadata.method_name = "view";
-    coral::NodeObject::register_function(
-      std::function<View(const OwnedSpace &)>(
-        [](const OwnedSpace &space) { return space->view(); }),
-      {operation_id("space_view", dim, spacedim), "space"},
-      view_metadata);
+    coral::register_function(operation_id("space_view", dim, spacedim),
+                             std::function<View(const OwnedSpace &)>(
+                               [](const OwnedSpace &space) {
+                                 return space->view();
+                               }))
+      .input("space")
+      .metadata(view_metadata);
   }
 
   template <int dim, int spacedim>
@@ -1164,40 +1182,43 @@ namespace ImmersX::Coral
       "Create an output handler for one semantic finite-element space.",
       "OutputHandler",
       "create");
-    coral::NodeObject::register_function(
+    coral::register_function(
+      handler_name + "::create",
       std::function<
         HandlerHandle(const Space &, const Parameters &, const std::string &)>(
         [](const Space       &space,
            const Parameters  &parameters,
            const std::string &basename) {
           return std::make_shared<Handler>(space, parameters, basename);
-        }),
-      {handler_name + "::create", "space", "parameters", "basename"},
-      create_metadata);
+        }))
+      .input("space")
+      .input("parameters")
+      .input("basename")
+      .metadata(create_metadata);
 
-    coral::NodeObject::register_shared_method<Handler,
-                                              void,
-                                              const ScalarField &>(
-      static_cast<void (Handler::*)(const ScalarField &)>(&Handler::add_field),
-      {handler_name + "::add_scalar_field", "output", "field"},
-      coral::RegistryMetadata{"OutputHandler::add_scalar_field",
-                              "Add scalar field",
-                              dimensions(dim, spacedim),
-                              "Register a scalar semantic field.",
-                              "OutputHandler",
-                              "add_scalar_field"});
+    coral::register_shared_method(
+      handler_name + "::add_scalar_field",
+      static_cast<void (Handler::*)(const ScalarField &)>(&Handler::add_field))
+      .receiver("output")
+      .input("field")
+      .metadata(coral::RegistryMetadata{"OutputHandler::add_scalar_field",
+                                        "Add scalar field",
+                                        dimensions(dim, spacedim),
+                                        "Register a scalar semantic field.",
+                                        "OutputHandler",
+                                        "add_scalar_field"});
 
-    coral::NodeObject::register_shared_method<Handler,
-                                              void,
-                                              const VectorField &>(
-      static_cast<void (Handler::*)(const VectorField &)>(&Handler::add_field),
-      {handler_name + "::add_vector_field", "output", "field"},
-      coral::RegistryMetadata{"OutputHandler::add_vector_field",
-                              "Add vector field",
-                              dimensions(dim, spacedim),
-                              "Register a vector semantic field.",
-                              "OutputHandler",
-                              "add_vector_field"});
+    coral::register_shared_method(
+      handler_name + "::add_vector_field",
+      static_cast<void (Handler::*)(const VectorField &)>(&Handler::add_field))
+      .receiver("output")
+      .input("field")
+      .metadata(coral::RegistryMetadata{"OutputHandler::add_vector_field",
+                                        "Add vector field",
+                                        dimensions(dim, spacedim),
+                                        "Register a vector semantic field.",
+                                        "OutputHandler",
+                                        "add_vector_field"});
 
     coral::RegistryMetadata write_metadata;
     write_metadata.operation    = "OutputHandler::write_output";
@@ -1206,13 +1227,17 @@ namespace ImmersX::Coral
     write_metadata.description  = "Write semantic fields at one time.";
     write_metadata.class_name   = "OutputHandler";
     write_metadata.method_name  = "write_output";
-    coral::NodeObject::register_function(
-      std::function<void(const HandlerHandle &,
-                         const AdapterHandle &,
-                         const GlobalVector &,
-                         const double &)>(&write_linear_output<dim, spacedim>),
-      {handler_name + "::write_output", "output", "adapter", "state", "time"},
-      write_metadata);
+    coral::register_function(handler_name + "::write_output",
+                             std::function<void(const HandlerHandle &,
+                                                const AdapterHandle &,
+                                                const GlobalVector &,
+                                                const double &)>(
+                               &write_linear_output<dim, spacedim>))
+      .input("output")
+      .input("adapter")
+      .input("state")
+      .input("time")
+      .metadata(write_metadata);
   }
 
   template <int dim, int spacedim>
@@ -1245,19 +1270,19 @@ namespace ImmersX::Coral
       "Add a generic assembled Problem to a LinearAdapter.";
     add_metadata.class_name  = "LinearExecution";
     add_metadata.method_name = "add_problem";
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("add_poisson", dim, spacedim),
       std::function<ProblemHandleType(
         AdapterHandle &, const Problem &, const std::string &)>(
         [](AdapterHandle     &adapter,
            const Problem     &problem,
            const std::string &prefix) {
           return (*adapter).add(problem, prefix);
-        }),
-      {operation_id("add_poisson", dim, spacedim),
-       "adapter",
-       "problem",
-       "prefix"},
-      add_metadata);
+        }))
+      .input("adapter")
+      .input("problem")
+      .input("prefix")
+      .metadata(add_metadata);
 
     coral::RegistryMetadata field_metadata;
     field_metadata.operation    = "Problem solution field";
@@ -1268,19 +1293,19 @@ namespace ImmersX::Coral
       "Return the semantic solution field registered by a Problem handle.";
     field_metadata.class_name  = "PoissonProblem";
     field_metadata.method_name = "solution_field";
-    coral::NodeObject::register_function(
+    coral::register_function(
+      operation_id("solution_field", dim, spacedim),
       std::function<SolutionField(const ProblemHandleType &)>(
         [](const ProblemHandleType &handle) {
           return handle.fields().solution;
-        }),
-      {operation_id("solution_field", dim, spacedim), "handle"},
-      field_metadata);
+        }))
+      .input("handle")
+      .metadata(field_metadata);
 
-    coral::NodeObject::register_method<Problem, void, const Vector &>(
-      &Problem::set_solution,
-      {poisson_name<dim, spacedim>() + "::set_solution",
-       "problem",
-       "solution"});
+    coral::register_method(poisson_name<dim, spacedim>() + "::set_solution",
+                           &Problem::set_solution)
+      .receiver("problem")
+      .input("solution");
   }
 
   template <int spacedim = 2>
@@ -1339,13 +1364,14 @@ namespace ImmersX::Coral
       "Create the generic execution adapter for a composed linear system.";
     adapter_metadata.class_name  = "LinearExecution";
     adapter_metadata.method_name = "create";
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::create_linear_execution",
       std::function<AdapterHandle(const AdapterParameters &)>(
         [](const AdapterParameters &parameters) {
           return std::make_shared<Adapter>(parameters, MPI_COMM_WORLD);
-        }),
-      {"ImmersX::create_linear_execution", "parameters"},
-      adapter_metadata);
+        }))
+      .input("parameters")
+      .metadata(adapter_metadata);
 
     coral::RegistryMetadata constraint_metadata;
     constraint_metadata.operation    = "Continuity constraint";
@@ -1355,17 +1381,17 @@ namespace ImmersX::Coral
       "Build a generic Lagrange-multiplier continuity Constraint.";
     constraint_metadata.class_name  = "Constraint";
     constraint_metadata.method_name = "continuity";
-    coral::NodeObject::register_function(
-      ConstraintFactory([](const BulkField &bulk,
-                           const LineField &line,
-                           const LineField &multiplier) {
-        return ImmersX::make_continuity_constraint(bulk, line, multiplier);
-      }),
-      {"ImmersX::continuity_constraint",
-       "left_field",
-       "right_field",
-       "multiplier_field"},
-      constraint_metadata);
+    coral::register_function("ImmersX::continuity_constraint",
+                             ConstraintFactory([](const BulkField &bulk,
+                                                  const LineField &line,
+                                                  const LineField &multiplier) {
+                               return ImmersX::make_continuity_constraint(
+                                 bulk, line, multiplier);
+                             }))
+      .input("left_field")
+      .input("right_field")
+      .input("multiplier_field")
+      .metadata(constraint_metadata);
 
     coral::RegistryMetadata constraint_add_metadata;
     constraint_add_metadata.operation    = "Add constraint to linear execution";
@@ -1375,14 +1401,17 @@ namespace ImmersX::Coral
       "Add an Interaction or Constraint to a LinearAdapter.";
     constraint_add_metadata.class_name  = "LinearExecution";
     constraint_add_metadata.method_name = "add_constraint";
-    coral::NodeObject::register_function(
-      AddConstraintFactory([](AdapterHandle     &adapter,
-                              const Constraint  &constraint,
-                              const std::string &prefix) {
-        return (*adapter).add(constraint, prefix);
-      }),
-      {"ImmersX::add_constraint", "adapter", "constraint", "prefix"},
-      constraint_add_metadata);
+    coral::register_function("ImmersX::add_constraint",
+                             AddConstraintFactory(
+                               [](AdapterHandle     &adapter,
+                                  const Constraint  &constraint,
+                                  const std::string &prefix) {
+                                 return (*adapter).add(constraint, prefix);
+                               }))
+      .input("adapter")
+      .input("constraint")
+      .input("prefix")
+      .metadata(constraint_add_metadata);
 
     coral::RegistryMetadata multiplier_metadata;
     multiplier_metadata.operation    = "Constraint multiplier field";
@@ -1392,13 +1421,13 @@ namespace ImmersX::Coral
       "Return the semantic multiplier field registered by a Constraint.";
     multiplier_metadata.class_name  = "Constraint";
     multiplier_metadata.method_name = "multiplier_field";
-    coral::NodeObject::register_function(
-      std::function<LineField(const ConstraintHandle &)>(
-        [](const ConstraintHandle &handle) {
-          return handle.fields().multiplier;
-        }),
-      {"ImmersX::multiplier_field", "handle"},
-      multiplier_metadata);
+    coral::register_function("ImmersX::multiplier_field",
+                             std::function<LineField(const ConstraintHandle &)>(
+                               [](const ConstraintHandle &handle) {
+                                 return handle.fields().multiplier;
+                               }))
+      .input("handle")
+      .metadata(multiplier_metadata);
 
     coral::RegistryMetadata state_metadata;
     state_metadata.operation    = "Create linear state";
@@ -1408,11 +1437,13 @@ namespace ImmersX::Coral
       "Allocate the execution state owned by a LinearAdapter.";
     state_metadata.class_name  = "LinearExecution";
     state_metadata.method_name = "create_state";
-    coral::NodeObject::register_function(
-      std::function<GlobalVector(const AdapterHandle &)>(
-        [](const AdapterHandle &adapter) { return adapter->make_state(); }),
-      {"ImmersX::create_linear_state", "adapter"},
-      state_metadata);
+    coral::register_function("ImmersX::create_linear_state",
+                             std::function<GlobalVector(const AdapterHandle &)>(
+                               [](const AdapterHandle &adapter) {
+                                 return adapter->make_state();
+                               }))
+      .input("adapter")
+      .metadata(state_metadata);
 
     coral::RegistryMetadata field_value_metadata;
     field_value_metadata.operation    = "Linear state field";
@@ -1422,66 +1453,79 @@ namespace ImmersX::Coral
       "Extract one semantic field vector from an execution state.";
     field_value_metadata.class_name  = "LinearExecution";
     field_value_metadata.method_name = "field";
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::field_values",
       std::function<FieldVector(
         const AdapterHandle &, const GlobalVector &, const ImmersX::FieldId &)>(
         [](const AdapterHandle    &adapter,
            const GlobalVector     &state,
            const ImmersX::FieldId &field) {
           return adapter->field(state, field);
-        }),
-      {"ImmersX::field_values", "adapter", "state", "field"},
-      field_value_metadata);
+        }))
+      .input("adapter")
+      .input("state")
+      .input("field")
+      .metadata(field_value_metadata);
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::solve_linear_state",
       std::function<void(const AdapterHandle &, GlobalVector &)>(
         [](const AdapterHandle &adapter, GlobalVector &state) {
           adapter->solve(state);
-        }),
-      {"ImmersX::solve_linear_state", "adapter", "state"},
-      method_metadata("Solve linear state",
-                      "Solve",
-                      "LinearAdapter",
-                      "Solve the composed linear system.",
-                      "LinearExecution",
-                      "solve"));
+        }))
+      .input("adapter")
+      .input("state")
+      .metadata(method_metadata("Solve linear state",
+                                "Solve",
+                                "LinearAdapter",
+                                "Solve the composed linear system.",
+                                "LinearExecution",
+                                "solve"));
 
-    coral::NodeObject::register_function(
+    coral::register_function(
+      "ImmersX::evaluate_residual",
       std::function<
         void(const AdapterHandle &, const GlobalVector &, GlobalVector &)>(
         [](const AdapterHandle &adapter,
            const GlobalVector  &state,
            GlobalVector        &residual) {
           adapter->evaluate_residual(state, residual);
-        }),
-      {"ImmersX::evaluate_residual", "adapter", "state", "residual"},
-      method_metadata("Evaluate linear residual",
-                      "Evaluate residual",
-                      "LinearAdapter",
-                      "Evaluate the residual of a composed state.",
-                      "LinearExecution",
-                      "evaluate_residual"));
+        }))
+      .input("adapter")
+      .input("state")
+      .input("residual")
+      .metadata(method_metadata("Evaluate linear residual",
+                                "Evaluate residual",
+                                "LinearAdapter",
+                                "Evaluate the residual of a composed state.",
+                                "LinearExecution",
+                                "evaluate_residual"));
 
-    coral::NodeObject::register_function(
-      std::function<double(const GlobalVector &)>(
-        [](const GlobalVector &vector) { return vector.l2_norm(); }),
-      {"ImmersX::state_norm", "vector"},
-      method_metadata("Linear state norm",
-                      "State norm",
-                      "Global block vector",
-                      "Compute a distributed execution-state norm.",
-                      "LinearState",
-                      "norm"));
+    coral::register_function("ImmersX::state_norm",
+                             std::function<double(const GlobalVector &)>(
+                               [](const GlobalVector &vector) {
+                                 return vector.l2_norm();
+                               }))
+      .input("vector")
+      .metadata(method_metadata("Linear state norm",
+                                "State norm",
+                                "Global block vector",
+                                "Compute a distributed execution-state norm.",
+                                "LinearState",
+                                "norm"));
 
-    coral::NodeObject::register_function(
-      std::function<void(const double &, const double &)>(&assert_finite_below),
-      {"ImmersX::assert_finite_below", "value", "limit"},
-      method_metadata("Assert finite below",
-                      "Assert finite below",
-                      "Scalar diagnostic",
-                      "Require a finite scalar below a prescribed limit.",
-                      "LinearExecution",
-                      "assert_finite_below"));
+    coral::register_function(
+      "ImmersX::assert_finite_below",
+      std::function<void(const double &, const double &)>(&assert_finite_below))
+      .input("value")
+      .input("limit")
+      .metadata(
+        method_metadata("Assert finite below",
+                        "Assert finite below",
+                        "Scalar diagnostic",
+                        "Require a finite scalar below a prescribed limit.",
+                        "LinearExecution",
+                        "assert_finite_below"));
   }
 
   template <int dim, int spacedim>
@@ -1542,24 +1586,23 @@ namespace ImmersX::Coral
   {
     using Workflow         = CoupledPoissonElasticity3D;
     const std::string name = "ImmersX::CoupledPoissonElasticity<3>";
-    coral::detail::set_type_alias<Workflow>(name);
-    coral::NodeObject::register_type<Workflow, const std::string &>(
+    coral::register_constructor<Workflow, const std::string &>(name).input(
       "parameter_file");
-    coral::NodeObject::register_method<Workflow, void>(&Workflow::run,
-                                                       {name + "::run",
-                                                        "workflow"});
-    coral::NodeObject::register_function(
+    coral::register_method(name + "::run", &Workflow::run).receiver("workflow");
+    coral::register_function(name + "::residual_norm",
+                             std::function<double(const Workflow &)>(
+                               &coupled_poisson_elasticity_residual_norm))
+      .input("workflow");
+    coral::register_function(
+      name + "::pressure_scale_error",
       std::function<double(const Workflow &)>(
-        &coupled_poisson_elasticity_residual_norm),
-      {name + "::residual_norm", "workflow"});
-    coral::NodeObject::register_function(
+        &coupled_poisson_elasticity_pressure_scale_error))
+      .input("workflow");
+    coral::register_function(
+      name + "::traction_balance_error",
       std::function<double(const Workflow &)>(
-        &coupled_poisson_elasticity_pressure_scale_error),
-      {name + "::pressure_scale_error", "workflow"});
-    coral::NodeObject::register_function(
-      std::function<double(const Workflow &)>(
-        &coupled_poisson_elasticity_traction_balance_error),
-      {name + "::traction_balance_error", "workflow"});
+        &coupled_poisson_elasticity_traction_balance_error))
+      .input("workflow");
   }
 
   inline bool
@@ -1573,29 +1616,29 @@ namespace ImmersX::Coral
   {
     using Workflow         = ReducedPoisson3D;
     const std::string name = "ImmersX::ReducedPoissonWorkflow<3>";
-    coral::detail::set_type_alias<Workflow>(name);
-    coral::NodeObject::register_type<Workflow, const std::string &>(
+    coral::register_constructor<Workflow, const std::string &>(name).input(
       "parameter_file");
-    coral::NodeObject::register_method<Workflow, void>(&Workflow::run,
-                                                       {name + "::run",
-                                                        "workflow"});
-    coral::NodeObject::register_function(
-      std::function<bool(const Workflow &)>(&reduced_poisson_state_is_finite),
-      {name + "::state_is_finite", "workflow"});
-    coral::NodeObject::register_function(
-      std::function<unsigned int(const Workflow &)>(&Workflow::n_reduced_dofs),
-      {name + "::n_reduced_dofs", "workflow"});
-    coral::NodeObject::register_function(
-      std::function<double(const Workflow &)>(
-        &Workflow::coupling_matrix_frobenius_norm),
-      {name + "::coupling_matrix_frobenius_norm", "workflow"});
-    coral::NodeObject::register_function(
-      std::function<double(const Workflow &)>(&Workflow::bulk_solution_l2_norm),
-      {name + "::bulk_solution_l2_norm", "workflow"});
-    coral::NodeObject::register_function(
-      std::function<double(const Workflow &)>(
-        &Workflow::multiplier_solution_l2_norm),
-      {name + "::multiplier_solution_l2_norm", "workflow"});
+    coral::register_method(name + "::run", &Workflow::run).receiver("workflow");
+    coral::register_function(name + "::state_is_finite",
+                             std::function<bool(const Workflow &)>(
+                               &reduced_poisson_state_is_finite))
+      .input("workflow");
+    coral::register_function(name + "::n_reduced_dofs",
+                             std::function<unsigned int(const Workflow &)>(
+                               &Workflow::n_reduced_dofs))
+      .input("workflow");
+    coral::register_function(name + "::coupling_matrix_frobenius_norm",
+                             std::function<double(const Workflow &)>(
+                               &Workflow::coupling_matrix_frobenius_norm))
+      .input("workflow");
+    coral::register_function(name + "::bulk_solution_l2_norm",
+                             std::function<double(const Workflow &)>(
+                               &Workflow::bulk_solution_l2_norm))
+      .input("workflow");
+    coral::register_function(name + "::multiplier_solution_l2_norm",
+                             std::function<double(const Workflow &)>(
+                               &Workflow::multiplier_solution_l2_norm))
+      .input("workflow");
   }
 
 #ifdef DEAL_II_WITH_SUNDIALS
@@ -1616,19 +1659,17 @@ namespace ImmersX::Coral
   {
     using Workflow         = IDAElastodynamics2D;
     const std::string name = "ImmersX::IDAElastodynamics<2,2>";
-    coral::detail::set_type_alias<Workflow>(name);
-    coral::NodeObject::register_type<Workflow, const std::string &>(
+    coral::register_constructor<Workflow, const std::string &>(name).input(
       "parameter_file");
-    coral::NodeObject::register_method<Workflow, void>(&Workflow::run,
-                                                       {name + "::run",
-                                                        "workflow"});
-    coral::NodeObject::register_function(std::function<bool(const Workflow &)>(
-                                           &ida_elastodynamics_state_is_finite),
-                                         {name + "::state_is_finite",
-                                          "workflow"});
-    coral::NodeObject::register_function(
-      std::function<double(const Workflow &)>(&ida_elastodynamics_current_time),
-      {name + "::current_time", "workflow"});
+    coral::register_method(name + "::run", &Workflow::run).receiver("workflow");
+    coral::register_function(name + "::state_is_finite",
+                             std::function<bool(const Workflow &)>(
+                               &ida_elastodynamics_state_is_finite))
+      .input("workflow");
+    coral::register_function(name + "::current_time",
+                             std::function<double(const Workflow &)>(
+                               &ida_elastodynamics_current_time))
+      .input("workflow");
   }
 #endif
 
@@ -1689,35 +1730,32 @@ namespace ImmersX::Coral
     using Workflow   = ImmersX::FiberReinforcedElastodynamics<dim>;
     const auto name  = fiber_reinforced_name<dim>();
 
-    coral::detail::set_type_alias<Workflow>(name);
     register_parameter_type<Parameters>(
       "ImmersX::FiberReinforcedElastodynamicsParameters<" +
       std::to_string(dim) + ">");
-    coral::NodeObject::register_type<Workflow, const Parameters &>(
+    coral::register_constructor<Workflow, const Parameters &>(name).input(
       "parameters");
-    coral::NodeObject::register_method<Workflow, void>(&Workflow::run,
-                                                       {name + "::run",
-                                                        "workflow"});
-    coral::NodeObject::register_function(
-      std::function<bool(const Workflow &)>(
-        &fiber_reinforced_state_is_finite<dim>),
-      {name + "::state_is_finite", "workflow"});
-    coral::NodeObject::register_function(
-      std::function<double(const Workflow &)>(
-        &fiber_reinforced_matrix_velocity_residual<dim>),
-      {name + "::matrix_velocity_residual", "workflow"});
-    coral::NodeObject::register_function(
-      std::function<double(const Workflow &)>(
-        &fiber_reinforced_fiber_velocity_residual<dim>),
-      {name + "::fiber_velocity_residual", "workflow"});
-    coral::NodeObject::register_function(
-      std::function<double(const Workflow &)>(
-        &fiber_reinforced_constraint_residual<dim>),
-      {name + "::velocity_constraint_residual", "workflow"});
-    coral::NodeObject::register_function(
-      std::function<double(const Workflow &)>(
-        &fiber_reinforced_displacement_residual<dim>),
-      {name + "::displacement_compatibility", "workflow"});
+    coral::register_method(name + "::run", &Workflow::run).receiver("workflow");
+    coral::register_function(name + "::state_is_finite",
+                             std::function<bool(const Workflow &)>(
+                               &fiber_reinforced_state_is_finite<dim>))
+      .input("workflow");
+    coral::register_function(name + "::matrix_velocity_residual",
+                             std::function<double(const Workflow &)>(
+                               &fiber_reinforced_matrix_velocity_residual<dim>))
+      .input("workflow");
+    coral::register_function(name + "::fiber_velocity_residual",
+                             std::function<double(const Workflow &)>(
+                               &fiber_reinforced_fiber_velocity_residual<dim>))
+      .input("workflow");
+    coral::register_function(name + "::velocity_constraint_residual",
+                             std::function<double(const Workflow &)>(
+                               &fiber_reinforced_constraint_residual<dim>))
+      .input("workflow");
+    coral::register_function(name + "::displacement_compatibility",
+                             std::function<double(const Workflow &)>(
+                               &fiber_reinforced_displacement_residual<dim>))
+      .input("workflow");
   }
 
   template <int dim>
@@ -1741,70 +1779,85 @@ namespace ImmersX::Coral
     const auto adapter_name =
       "ImmersX::FiberExecutionAdapter<" + std::to_string(dim) + ">";
 
-    coral::detail::set_type_alias<Graph>(graph_name);
     coral::detail::set_type_alias<Matrix>(matrix_name);
     coral::detail::set_type_alias<Fiber>(fiber_name);
     coral::detail::set_type_alias<Interaction>(interaction_name);
     coral::detail::set_type_alias<Adapter>(adapter_name);
 
-    coral::NodeObject::register_type<Graph, const std::string &>(
-      "parameter_file");
+    coral::register_constructor<Graph, const std::string &>(graph_name)
+      .input("parameter_file");
 
     // The graph supplies fully initialized components as function results.
-    coral::NodeObject::register_function(
-      std::function<Matrix(const Graph &)>(
-        [](const Graph &graph) { return graph.matrix_problem(); }),
-      {graph_name + "::matrix_problem", "graph"});
-    coral::NodeObject::register_function(
-      std::function<Fiber(const Graph &)>(
-        [](const Graph &graph) { return graph.embedded_problem(); }),
-      {graph_name + "::embedded_problem", "graph"});
-    coral::NodeObject::register_function(
-      std::function<Interaction(const Graph &)>(
-        [](const Graph &graph) { return graph.velocity_continuity(); }),
-      {graph_name + "::velocity_continuity", "graph"});
-    coral::NodeObject::register_function(
-      std::function<Adapter(const Graph &)>(
-        [](const Graph &graph) { return graph.execution_adapter(); }),
-      {graph_name + "::execution_adapter", "graph"});
+    coral::register_function(graph_name + "::matrix_problem",
+                             std::function<Matrix(const Graph &)>(
+                               [](const Graph &graph) {
+                                 return graph.matrix_problem();
+                               }))
+      .input("graph");
+    coral::register_function(graph_name + "::embedded_problem",
+                             std::function<Fiber(const Graph &)>(
+                               [](const Graph &graph) {
+                                 return graph.embedded_problem();
+                               }))
+      .input("graph");
+    coral::register_function(graph_name + "::velocity_continuity",
+                             std::function<Interaction(const Graph &)>(
+                               [](const Graph &graph) {
+                                 return graph.velocity_continuity();
+                               }))
+      .input("graph");
+    coral::register_function(graph_name + "::execution_adapter",
+                             std::function<Adapter(const Graph &)>(
+                               [](const Graph &graph) {
+                                 return graph.execution_adapter();
+                               }))
+      .input("graph");
 
-    coral::NodeObject::register_method<Matrix, void>(&Matrix::prepare,
-                                                     {matrix_name + "::prepare",
-                                                      "problem"});
-    coral::NodeObject::register_method<Fiber, void>(&Fiber::prepare,
-                                                    {fiber_name + "::prepare",
-                                                     "problem"});
-    coral::NodeObject::register_method<Interaction, void>(
-      &Interaction::prepare,
-      {interaction_name + "::prepare", "interaction", "matrix", "fiber"});
-    coral::NodeObject::register_method<Adapter, void>(
-      &Adapter::run,
-      {adapter_name + "::run", "adapter", "matrix", "fiber", "interaction"});
+    coral::register_method(matrix_name + "::prepare", &Matrix::prepare)
+      .receiver("problem");
+    coral::register_method(fiber_name + "::prepare", &Fiber::prepare)
+      .receiver("problem");
+    coral::register_method(interaction_name + "::prepare",
+                           &Interaction::prepare)
+      .receiver("interaction")
+      .input("matrix")
+      .input("fiber");
+    coral::register_method(adapter_name + "::run", &Adapter::run)
+      .receiver("adapter")
+      .input("matrix")
+      .input("fiber")
+      .input("interaction");
 
-    coral::NodeObject::register_function(
-      std::function<bool(const Adapter &)>(
-        [](const Adapter &adapter) { return adapter.state_is_finite(); }),
-      {adapter_name + "::state_is_finite", "adapter"});
-    coral::NodeObject::register_function(
-      std::function<double(const Adapter &)>([](const Adapter &adapter) {
-        return adapter.matrix_velocity_residual();
-      }),
-      {adapter_name + "::matrix_velocity_residual", "adapter"});
-    coral::NodeObject::register_function(
-      std::function<double(const Adapter &)>([](const Adapter &adapter) {
-        return adapter.fiber_velocity_residual();
-      }),
-      {adapter_name + "::fiber_velocity_residual", "adapter"});
-    coral::NodeObject::register_function(
-      std::function<double(const Adapter &)>([](const Adapter &adapter) {
-        return adapter.velocity_constraint_residual();
-      }),
-      {adapter_name + "::velocity_constraint_residual", "adapter"});
-    coral::NodeObject::register_function(
-      std::function<double(const Adapter &)>([](const Adapter &adapter) {
-        return adapter.displacement_compatibility();
-      }),
-      {adapter_name + "::displacement_compatibility", "adapter"});
+    coral::register_function(adapter_name + "::state_is_finite",
+                             std::function<bool(const Adapter &)>(
+                               [](const Adapter &adapter) {
+                                 return adapter.state_is_finite();
+                               }))
+      .input("adapter");
+    coral::register_function(adapter_name + "::matrix_velocity_residual",
+                             std::function<double(const Adapter &)>(
+                               [](const Adapter &adapter) {
+                                 return adapter.matrix_velocity_residual();
+                               }))
+      .input("adapter");
+    coral::register_function(adapter_name + "::fiber_velocity_residual",
+                             std::function<double(const Adapter &)>(
+                               [](const Adapter &adapter) {
+                                 return adapter.fiber_velocity_residual();
+                               }))
+      .input("adapter");
+    coral::register_function(adapter_name + "::velocity_constraint_residual",
+                             std::function<double(const Adapter &)>(
+                               [](const Adapter &adapter) {
+                                 return adapter.velocity_constraint_residual();
+                               }))
+      .input("adapter");
+    coral::register_function(adapter_name + "::displacement_compatibility",
+                             std::function<double(const Adapter &)>(
+                               [](const Adapter &adapter) {
+                                 return adapter.displacement_compatibility();
+                               }))
+      .input("adapter");
   }
 
   template <int dim, int spacedim>
@@ -1814,45 +1867,45 @@ namespace ImmersX::Coral
     using Parameters = ImmersX::PoissonParameters<dim, spacedim>;
     using Problem    = ImmersX::PoissonSolver<dim, spacedim>;
 
-    coral::detail::set_type_alias<Problem>(poisson_name<dim, spacedim>());
+    const auto name = poisson_name<dim, spacedim>();
     register_parameter_type<Parameters>(
       poisson_parameters_name<dim, spacedim>());
 
-    coral::NodeObject::register_type<Problem, const Parameters &>("parameters");
+    coral::register_constructor<Problem, const Parameters &>(name).input(
+      "parameters");
 
-    const auto name = poisson_name<dim, spacedim>();
-    using Space     = ImmersX::FiniteElementSpaceView<dim, spacedim>;
+    using Space = ImmersX::FiniteElementSpaceView<dim, spacedim>;
     register_finite_element_space_type<dim, spacedim>();
-    coral::NodeObject::register_function(
+    coral::register_function(
+      name + "::space",
       std::function<Space(const Problem &)>([](const Problem &problem) {
         return ImmersX::finite_element_space_view(problem);
-      }),
-      {name + "::space", "problem"},
-      finite_element_space_metadata("Poisson", dim, spacedim));
-    coral::NodeObject::register_method<Problem, void>(&Problem::make_grid,
-                                                      {name + "::make_grid",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(&Problem::setup_fe,
-                                                      {name + "::setup_fe",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(&Problem::setup_system,
-                                                      {name + "::setup_system",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(
-      &Problem::assemble_system, {name + "::assemble_system", "problem"});
-    coral::NodeObject::register_method<Problem, void>(&Problem::solve,
-                                                      {name + "::solve",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(
-      &Problem::output_results, {name + "::output_results", "problem"});
-    coral::NodeObject::register_function(
-      std::function<double(const Problem &)>(
-        &poisson_solution_l2_norm<dim, spacedim>),
-      {name + "::solution_l2_norm", "problem"});
-    coral::NodeObject::register_function(
-      std::function<bool(const Problem &)>(
-        &poisson_solution_is_finite<dim, spacedim>),
-      {name + "::solution_is_finite", "problem"});
+      }))
+      .input("problem")
+      .metadata(finite_element_space_metadata("Poisson", dim, spacedim));
+    coral::register_method(name + "::make_grid", &Problem::make_grid)
+      .receiver("problem");
+    coral::register_method(name + "::setup_fe", &Problem::setup_fe)
+      .receiver("problem");
+    coral::register_method(name + "::setup_system", &Problem::setup_system)
+      .receiver("problem");
+    coral::register_method(name + "::assemble_system",
+                           &Problem::assemble_system)
+      .receiver("problem");
+    coral::register_method(name + "::solve", &Problem::solve)
+      .receiver("problem");
+    coral::register_method(name + "::output_results",
+                           static_cast<void (Problem::*)() const>(
+                             &Problem::output_results))
+      .receiver("problem");
+    coral::register_function(name + "::solution_l2_norm",
+                             std::function<double(const Problem &)>(
+                               &poisson_solution_l2_norm<dim, spacedim>))
+      .input("problem");
+    coral::register_function(name + "::solution_is_finite",
+                             std::function<bool(const Problem &)>(
+                               &poisson_solution_is_finite<dim, spacedim>))
+      .input("problem");
   }
 
   template <int dim, int spacedim>
@@ -1864,31 +1917,28 @@ namespace ImmersX::Coral
     const auto name =
       "ImmersX::ElasticStatic<" + dimensions(dim, spacedim) + ">";
 
-    coral::detail::set_type_alias<Problem>(name);
     register_parameter_type<Parameters>("ImmersX::ElasticStaticParameters<" +
                                         dimensions(dim, spacedim) + ">");
-    coral::NodeObject::register_type<Problem, const Parameters &>("parameters");
+    coral::register_constructor<Problem, const Parameters &>(name).input(
+      "parameters");
     using Space = ImmersX::FiniteElementSpaceView<dim, spacedim>;
     register_finite_element_space_type<dim, spacedim>();
-    coral::NodeObject::register_function(
+    coral::register_function(
+      name + "::space",
       std::function<Space(const Problem &)>([](const Problem &problem) {
         return ImmersX::finite_element_space_view(problem);
-      }),
-      {name + "::space", "problem"},
-      finite_element_space_metadata("Elastic static", dim, spacedim));
-    coral::NodeObject::register_method<Problem, void>(&Problem::setup,
-                                                      {name + "::setup",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(&Problem::solve,
-                                                      {name + "::solve",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(&Problem::run,
-                                                      {name + "::run",
-                                                       "problem"});
-    coral::NodeObject::register_function(
-      std::function<void(Problem &)>(
-        &write_elastic_static_output<dim, spacedim>),
-      {name + "::output_results", "problem"});
+      }))
+      .input("problem")
+      .metadata(finite_element_space_metadata("Elastic static", dim, spacedim));
+    coral::register_method(name + "::setup", &Problem::setup)
+      .receiver("problem");
+    coral::register_method(name + "::solve", &Problem::solve)
+      .receiver("problem");
+    coral::register_method(name + "::run", &Problem::run).receiver("problem");
+    coral::register_function(name + "::output_results",
+                             std::function<void(Problem &)>(
+                               &write_elastic_static_output<dim, spacedim>))
+      .input("problem");
   }
 
   template <int dim, int spacedim>
@@ -1900,53 +1950,55 @@ namespace ImmersX::Coral
     const auto name =
       "ImmersX::Elastodynamics<" + dimensions(dim, spacedim) + ">";
 
-    coral::detail::set_type_alias<Problem>(name);
     register_parameter_type<Parameters>("ImmersX::ElastodynamicsParameters<" +
                                         dimensions(dim, spacedim) + ">");
-    coral::NodeObject::register_type<Problem, const Parameters &>("parameters");
+    coral::register_constructor<Problem, const Parameters &>(name).input(
+      "parameters");
     using Space = ImmersX::FiniteElementSpaceView<dim, spacedim>;
     register_finite_element_space_type<dim, spacedim>();
-    coral::NodeObject::register_function(
+    coral::register_function(
+      name + "::space",
       std::function<Space(const Problem &)>([](const Problem &problem) {
         return ImmersX::finite_element_space_view(problem);
-      }),
-      {name + "::space", "problem"},
-      finite_element_space_metadata("Elastodynamics", dim, spacedim));
-    coral::NodeObject::register_method<Problem, void>(&Problem::make_grid,
-                                                      {name + "::make_grid",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(&Problem::setup_fe,
-                                                      {name + "::setup_fe",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(&Problem::setup_system,
-                                                      {name + "::setup_system",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(
-      &Problem::assemble_operators, {name + "::assemble_operators", "problem"});
-    coral::NodeObject::register_method<Problem, void>(
-      &Problem::set_initial_conditions,
-      {name + "::set_initial_conditions", "problem"});
-    coral::NodeObject::register_method<Problem, void>(
-      &Problem::advance_one_timestep,
-      {name + "::advance_one_timestep", "problem"});
-    coral::NodeObject::register_method<Problem, void>(&Problem::solve,
-                                                      {name + "::solve",
-                                                       "problem"});
-    coral::NodeObject::register_method<Problem, void>(&Problem::run,
-                                                      {name + "::run",
-                                                       "problem"});
-    coral::NodeObject::register_function(
-      std::function<void(Problem &)>(
-        &write_elastodynamics_output<dim, spacedim>),
-      {name + "::output_results", "problem"});
-    coral::NodeObject::register_function(
-      std::function<bool(const Problem &)>(
-        &elastodynamics_state_is_finite<dim, spacedim>),
-      {name + "::state_is_finite", "problem"});
-    coral::NodeObject::register_function(
-      std::function<double(const Problem &)>(
-        &elastodynamics_current_time<dim, spacedim>),
-      {name + "::current_time", "problem"});
+      }))
+      .input("problem")
+      .metadata(finite_element_space_metadata("Elastodynamics", dim, spacedim));
+    coral::register_method(name + "::make_grid",
+                           static_cast<void (Problem::*)()>(
+                             &Problem::make_grid))
+      .receiver("problem");
+    coral::register_method(name + "::setup_fe", &Problem::setup_fe)
+      .receiver("problem");
+    coral::register_method(name + "::setup_system",
+                           static_cast<void (Problem::*)()>(
+                             &Problem::setup_system))
+      .receiver("problem");
+    coral::register_method(name + "::assemble_operators",
+                           &Problem::assemble_operators)
+      .receiver("problem");
+    coral::register_method(name + "::set_initial_conditions",
+                           &Problem::set_initial_conditions)
+      .receiver("problem");
+    coral::register_method(name + "::advance_one_timestep",
+                           static_cast<void (Problem::*)()>(
+                             &Problem::advance_one_timestep))
+      .receiver("problem");
+    coral::register_method(name + "::solve",
+                           static_cast<void (Problem::*)()>(&Problem::solve))
+      .receiver("problem");
+    coral::register_method(name + "::run", &Problem::run).receiver("problem");
+    coral::register_function(name + "::output_results",
+                             std::function<void(Problem &)>(
+                               &write_elastodynamics_output<dim, spacedim>))
+      .input("problem");
+    coral::register_function(name + "::state_is_finite",
+                             std::function<bool(const Problem &)>(
+                               &elastodynamics_state_is_finite<dim, spacedim>))
+      .input("problem");
+    coral::register_function(name + "::current_time",
+                             std::function<double(const Problem &)>(
+                               &elastodynamics_current_time<dim, spacedim>))
+      .input("problem");
   }
 
   template <int dim, int spacedim>
