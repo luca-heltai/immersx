@@ -428,7 +428,9 @@ plugin sources.
 
 ```bash
 cd /path/to/parent
-git clone --recurse-submodules https://github.com/2listic/coral-cpp.git coral-cpp
+git clone https://github.com/2listic/coral-cpp.git coral-cpp
+git -C coral-cpp checkout --detach c962b2b17e3b17c31c3a25f684eb05ada9d6182b
+git -C coral-cpp submodule update --init --recursive
 cmake -S coral-cpp -B coral-build -G Ninja \
   -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_INSTALL_PREFIX="$HOME/.local/coral" \
