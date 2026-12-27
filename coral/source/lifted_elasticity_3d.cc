@@ -2,8 +2,12 @@
 // Copyright (C) 2026 by Luca Heltai
 // This file is part of the ImmersX application, based on deal.II.
 // ---------------------------------------------------------------------
-#include <immersx/coral/register.h>
+#include <immersx/coral/functions.h>
+#include <immersx/coral/output.h>
+#include <immersx/coral/parameters.h>
+#include <immersx/core/constraint.h>
 #include <immersx/coupling/lifted_modal_load.h>
+#include <immersx/physics/elastic_static.h>
 #include <immersx/physics/static_elasticity_term.h>
 
 namespace ImmersX::Coral
@@ -32,7 +36,8 @@ namespace ImmersX::Coral
     using Energy =
       decltype(ImmersX::isotropic_elasticity_term(std::declval<Bulk>(),
                                                   std::declval<Law>()));
-    register_parameter_type<Geometry>("ImmersX::TensorProductLift<1,2,3,3>");
+    register_parameter_type<Geometry>("ImmersX::TensorProductLift<1,2,3,3>",
+                                      "Elasticity lift parameters");
     coral::detail::set_type_alias<Lifted>("ImmersX::ModalVectorLift");
     coral::detail::set_type_alias<LiftedTest>("ImmersX::ModalVectorLiftTest");
     coral::detail::set_type_alias<Weak>("ImmersX::ModalVectorWeakTerm");
@@ -52,12 +57,12 @@ namespace ImmersX::Coral
     coral::NodeObject::register_output_type<Law>();
     coral::NodeObject::register_output_type<Energy>();
     coral::register_function("ImmersX::isotropic_elastic_law",
-                             std::function<Law(double, double)>(
-                               [](double mu, double lambda) {
-                                 return Law{mu, lambda};
-                               }))
-      .input("mu")
-      .input("lambda")
+                             [](double mu, double lambda) {
+                               return Law{mu, lambda};
+                             })
+      .input("mu", "Mu")
+      .input("lambda", "Lambda")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata("Isotropic elastic law",
                                 "Isotropic elastic law",
                                 "3D",
@@ -65,13 +70,13 @@ namespace ImmersX::Coral
                                 "Elasticity",
                                 "law"));
     coral::register_function("ImmersX::elasticity_energy",
-                             std::function<Energy(const Bulk &, const Law &)>(
-                               [](const Bulk &field, const Law &law) {
-                                 return ImmersX::isotropic_elasticity_term(
-                                   field, law);
-                               }))
-      .input("displacement")
-      .input("law")
+                             [](const Bulk &field, const Law &law) {
+                               return ImmersX::isotropic_elasticity_term(field,
+                                                                         law);
+                             })
+      .input("displacement", "Displacement")
+      .input("law", "Law")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Elasticity energy term",
         "Elasticity energy term",
@@ -79,18 +84,19 @@ namespace ImmersX::Coral
         "Construct the affine elasticity weak form from FEValuesViews strain and divergence.",
         "WeakTerm",
         "elasticity"));
-    coral::register_function(
-      "ImmersX::add_elasticity_energy",
-      std::function<void(AdapterHandle &, const Energy &)>(
-        [](AdapterHandle &adapter, const Energy &term) {
-          adapter->add(term, "elasticity");
-          adapter->add_preconditioner(
-            term.field.id(), [](const auto &matrix, const auto &reinit) {
-              return make_amg_preconditioner(matrix, reinit);
-            });
-        }))
-      .input("adapter")
-      .input("term")
+    coral::register_function("ImmersX::add_elasticity_energy",
+                             [](AdapterHandle &adapter, const Energy &term) {
+                               adapter->add(term, "elasticity");
+                               adapter->add_preconditioner(
+                                 term.field.id(),
+                                 [](const auto &matrix, const auto &reinit) {
+                                   return make_amg_preconditioner(matrix,
+                                                                  reinit);
+                                 });
+                             })
+      .input("adapter", "Adapter")
+      .input("term", "Term")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Add elasticity energy",
         "Add elasticity energy",
@@ -100,18 +106,16 @@ namespace ImmersX::Coral
         "add_elasticity"));
     coral::register_function(
       "ImmersX::add_elasticity_robin",
-      std::function<void(AdapterHandle &,
-                         const Bulk &,
-                         const ImmersX::ElasticStaticParameters<3> &)>(
-        [](AdapterHandle                             &adapter,
-           const Bulk                                &field,
-           const ImmersX::ElasticStaticParameters<3> &parameters) {
-          adapter->add(ImmersX::static_elasticity_robin(field, parameters),
-                       "robin");
-        }))
-      .input("adapter")
-      .input("displacement")
-      .input("parameters")
+      [](AdapterHandle                             &adapter,
+         const Bulk                                &field,
+         const ImmersX::ElasticStaticParameters<3> &parameters) {
+        adapter->add(ImmersX::static_elasticity_robin(field, parameters),
+                     "robin");
+      })
+      .input("adapter", "Adapter")
+      .input("displacement", "Displacement")
+      .input("parameters", "Parameters")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Add elasticity Robin boundary",
         "Add elasticity Robin boundary",
@@ -121,16 +125,13 @@ namespace ImmersX::Coral
         "add_robin"));
     coral::register_function(
       "ImmersX::modal_coefficient_field",
-      std::function<Scalar(const Space &, unsigned int, const std::string &)>(
-        [](const Space       &space,
-           unsigned int       component,
-           const std::string &name) {
-          return space.field(name,
-                             dealii::FEValuesExtractors::Scalar(component));
-        }))
-      .input("space")
-      .input("component")
-      .input("name")
+      [](const Space &space, unsigned int component, const std::string &name) {
+        return space.field(name, dealii::FEValuesExtractors::Scalar(component));
+      })
+      .input("space", "Space")
+      .input("component", "Component")
+      .input("name", "Name")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Modal coefficient field",
         "Modal coefficient field",
@@ -138,18 +139,16 @@ namespace ImmersX::Coral
         "Select an independent scalar coefficient in a modal FESystem.",
         "Field",
         "modal_component"));
-    coral::register_function(
-      "ImmersX::vector_lift",
-      std::function<
-        Lifted(const ScalarValue &, const Geometry &, unsigned int)>(
-        [](const ScalarValue &value,
-           const Geometry    &geometry,
-           unsigned int       slot) {
-          return ImmersX::lift(value, geometry).mode(slot);
-        }))
-      .input("value")
-      .input("geometry")
-      .input("slot")
+    coral::register_function("ImmersX::vector_lift",
+                             [](const ScalarValue &value,
+                                const Geometry    &geometry,
+                                unsigned int       slot) {
+                               return ImmersX::lift(value, geometry).mode(slot);
+                             })
+      .input("value", "Value")
+      .input("geometry", "Geometry")
+      .input("slot", "Slot")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Vector tensor-product lift",
         "Vector tensor-product lift",
@@ -158,11 +157,11 @@ namespace ImmersX::Coral
         "Observable",
         "lift"));
     coral::register_function("ImmersX::lifted_vector_test",
-                             std::function<LiftedTest(const Lifted &)>(
-                               [](const Lifted &lift) {
-                                 return ImmersX::test(lift);
-                               }))
-      .input("lift")
+                             [](const Lifted &lift) {
+                               return ImmersX::test(lift);
+                             })
+      .input("lift", "Lift")
+      .category("ImmersX/Lifted elasticity")
       .metadata(
         method_metadata("Lifted vector test",
                         "Lifted vector test",
@@ -170,14 +169,14 @@ namespace ImmersX::Coral
                         "Use the physical lifted basis as a residual test.",
                         "TestExpression",
                         "lift"));
-    coral::register_function(
-      "ImmersX::lifted_vector_term",
-      std::function<Weak(const Bulk &, const LiftedTest &)>(
-        [](const Bulk &field, const LiftedTest &target) {
-          return ImmersX::weak_term(ImmersX::value(field), target);
-        }))
-      .input("displacement")
-      .input("test")
+    coral::register_function("ImmersX::lifted_vector_term",
+                             [](const Bulk &field, const LiftedTest &target) {
+                               return ImmersX::weak_term(ImmersX::value(field),
+                                                         target);
+                             })
+      .input("displacement", "Displacement")
+      .input("test", "Test")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Lifted vector weak term",
         "Lifted vector weak term",
@@ -186,13 +185,13 @@ namespace ImmersX::Coral
         "WeakTerm",
         "lifted_vector"));
     coral::register_function("ImmersX::modal_weak_sum",
-                             std::function<Sum(const Weak &)>(
-                               [](const Weak &term) {
-                                 Sum sum;
-                                 sum.add(term);
-                                 return sum;
-                               }))
-      .input("term")
+                             [](const Weak &term) {
+                               Sum sum;
+                               sum.add(term);
+                               return sum;
+                             })
+      .input("term", "Term")
+      .category("ImmersX/Lifted elasticity")
       .metadata(
         method_metadata("Modal weak sum",
                         "Modal weak sum",
@@ -201,14 +200,14 @@ namespace ImmersX::Coral
                         "ConstraintSum",
                         "modal"));
     coral::register_function("ImmersX::append_modal_term",
-                             std::function<Sum(const Sum &, const Weak &)>(
-                               [](const Sum &terms, const Weak &term) {
-                                 auto sum = terms;
-                                 sum.add(term);
-                                 return sum;
-                               }))
-      .input("sum")
-      .input("term")
+                             [](const Sum &terms, const Weak &term) {
+                               auto sum = terms;
+                               sum.add(term);
+                               return sum;
+                             })
+      .input("sum", "Sum")
+      .input("term", "Term")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Append modal weak term",
         "Append modal weak term",
@@ -218,18 +217,15 @@ namespace ImmersX::Coral
         "append_modal"));
     coral::register_function(
       "ImmersX::project_modal_data",
-      std::function<
-        Projection(const Lifted &, const Function<3> &, unsigned int)>(
-        [](const Lifted      &lift,
-           const Function<3> &data,
-           unsigned int       component) {
-          AssertThrow(data.value != nullptr,
-                      dealii::ExcMessage("Modal data function is null."));
-          return ImmersX::lifted_modal_load(lift, *data.value, component);
-        }))
-      .input("lift")
-      .input("data")
-      .input("component")
+      [](const Lifted &lift, const Function<3> &data, unsigned int component) {
+        AssertThrow(data.value != nullptr,
+                    dealii::ExcMessage("Modal data function is null."));
+        return ImmersX::lifted_modal_load(lift, *data.value, component);
+      })
+      .input("lift", "Lift")
+      .input("data", "Data")
+      .input("component", "Component")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Project modal data",
         "Project modal data",
@@ -239,17 +235,17 @@ namespace ImmersX::Coral
         "project"));
     coral::register_function(
       "ImmersX::sum_modal_projections",
-      std::function<Projection(const Projection &, const Projection &)>(
-        [](const Projection &left, const Projection &right) {
-          auto matrix = std::make_shared<ImmersXLA::MPI::SparseMatrix>();
-          matrix->copy_from(*left.first);
-          matrix->add(1., *right.first);
-          auto rhs = std::make_shared<ImmersXLA::MPI::Vector>(*left.second);
-          *rhs += *right.second;
-          return Projection{matrix, rhs};
-        }))
-      .input("left")
-      .input("right")
+      [](const Projection &left, const Projection &right) {
+        auto matrix = std::make_shared<ImmersXLA::MPI::SparseMatrix>();
+        matrix->copy_from(*left.first);
+        matrix->add(1., *right.first);
+        auto rhs = std::make_shared<ImmersXLA::MPI::Vector>(*left.second);
+        *rhs += *right.second;
+        return Projection{matrix, rhs};
+      })
+      .input("left", "Left")
+      .input("right", "Right")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Sum modal projections",
         "Sum modal projections",
@@ -257,16 +253,15 @@ namespace ImmersX::Coral
         "Combine independent modal components in one FE coefficient space.",
         "ModalData",
         "sum"));
-    coral::register_function(
-      "ImmersX::modal_interaction",
-      std::function<Interaction(const Sum &, const Projection &)>(
-        [](const Sum &terms, const Projection &projection) {
-          return ImmersX::lifted_modal_constraint(terms,
-                                                  projection.first,
-                                                  *projection.second);
-        }))
-      .input("terms")
-      .input("projection")
+    coral::register_function("ImmersX::modal_interaction",
+                             [](const Sum        &terms,
+                                const Projection &projection) {
+                               return ImmersX::lifted_modal_constraint(
+                                 terms, projection.first, *projection.second);
+                             })
+      .input("terms", "Terms")
+      .input("projection", "Projection")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Modal multiplier interaction",
         "Modal multiplier interaction",
@@ -276,12 +271,12 @@ namespace ImmersX::Coral
         "modal"));
     coral::register_function(
       "ImmersX::add_modal_interaction",
-      std::function<Scalar(AdapterHandle &, const Interaction &)>(
-        [](AdapterHandle &adapter, const Interaction &interaction) {
-          return adapter->add(interaction, "modal").fields().multiplier;
-        }))
-      .input("adapter")
-      .input("interaction")
+      [](AdapterHandle &adapter, const Interaction &interaction) {
+        return adapter->add(interaction, "modal").fields().multiplier;
+      })
+      .input("adapter", "Adapter")
+      .input("interaction", "Interaction")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Add modal interaction",
         "Add modal interaction",
@@ -289,14 +284,13 @@ namespace ImmersX::Coral
         "Register one multiplier field and both variational rows for all modes.",
         "LinearExecution",
         "add_modal"));
-    coral::register_function(
-      "ImmersX::registered_modal_component",
-      std::function<Scalar(const Scalar &, const Scalar &)>(
-        [](const Scalar &field, const Scalar &registered) {
-          return field.with_id(registered.id());
-        }))
-      .input("component")
-      .input("registered")
+    coral::register_function("ImmersX::registered_modal_component",
+                             [](const Scalar &field, const Scalar &registered) {
+                               return field.with_id(registered.id());
+                             })
+      .input("component", "Component")
+      .input("registered", "Registered")
+      .category("ImmersX/Lifted elasticity")
       .metadata(method_metadata(
         "Registered modal component",
         "Registered modal component",

@@ -1,0 +1,44 @@
+{
+  "plugin": {"MPI": {"enabled": true, "max_num_threads": 1}},
+  "workflow": {
+    "nodes": {
+      "0": {"type": "std::string", "qualified_id": "section", "value": "/ImmersX Coral Poisson/"},
+      "1": {"type": "ImmersX::PoissonParameters<2,2>", "qualified_id": "parameters"},
+      "2": {"type": "std::string", "qualified_id": "solver_section", "value": "/KINSOL/"},
+      "3": {"type": "ImmersX::KINSOLAdapterParameters", "qualified_id": "solver_parameters"},
+      "4": {"type": "std::string", "qualified_id": "input_file", "value": "poisson_2d.prm"},
+      "5": {"type": "ImmersX::initialize_parameters<2>", "qualified_id": "initialize"},
+      "6": {"type": "ImmersX::Poisson<2,2>", "qualified_id": "poisson"},
+      "7": {"type": "ImmersX::Poisson<2,2>::setup", "qualified_id": "setup"},
+      "8": {"type": "ImmersX::KINSOLAdapter::create", "qualified_id": "kinsol"},
+      "9": {"type": "std::string", "qualified_id": "prefix", "value": "poisson"},
+      "10": {"type": "ImmersX::KINSOLAdapter::add_poisson<2,2>", "qualified_id": "fields"},
+      "11": {"type": "ImmersX::KINSOLAdapter::make_state", "qualified_id": "state"},
+      "12": {"type": "ImmersX::KINSOLAdapter::solve", "qualified_id": "solve"},
+      "13": {"type": "ImmersX::KINSOLAdapter::add_poisson<2,2>::solution", "qualified_id": "solution"},
+      "14": {"type": "ImmersX::Poisson<2,2>::set_solution", "qualified_id": "accept"},
+      "15": {"type": "ImmersX::Poisson<2,2>::output_results", "qualified_id": "write"}
+    },
+    "edges": {
+      "0": {"source": 0, "source_output": 0, "target": 1, "target_input": 0},
+      "1": {"source": 2, "source_output": 0, "target": 3, "target_input": 0},
+      "2": {"source": 1, "source_output": 0, "target": 5, "target_input": 0},
+      "3": {"source": 3, "source_output": 0, "target": 5, "target_input": 1},
+      "4": {"source": 4, "source_output": 0, "target": 5, "target_input": 2},
+      "5": {"source": 5, "source_output": 0, "target": 6, "target_input": 0},
+      "6": {"source": 6, "source_output": 0, "target": 7, "target_input": 0},
+      "7": {"source": 5, "source_output": 1, "target": 8, "target_input": 0},
+      "8": {"source": 8, "source_output": 0, "target": 10, "target_input": 0},
+      "9": {"source": 7, "source_output": 0, "target": 10, "target_input": 1},
+      "10": {"source": 9, "source_output": 0, "target": 10, "target_input": 2},
+      "11": {"source": 10, "source_output": 1, "target": 11, "target_input": 0},
+      "12": {"source": 10, "source_output": 1, "target": 12, "target_input": 0},
+      "13": {"source": 11, "source_output": 0, "target": 12, "target_input": 1},
+      "14": {"source": 10, "source_output": 0, "target": 13, "target_input": 0},
+      "15": {"source": 12, "source_output": 2, "target": 13, "target_input": 1},
+      "16": {"source": 7, "source_output": 0, "target": 14, "target_input": 0},
+      "17": {"source": 13, "source_output": 0, "target": 14, "target_input": 1},
+      "18": {"source": 14, "source_output": 0, "target": 15, "target_input": 0}
+    }
+  }
+}

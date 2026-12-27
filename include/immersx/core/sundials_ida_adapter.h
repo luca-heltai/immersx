@@ -1152,6 +1152,24 @@ namespace ImmersX
       return n_steps;
     }
 
+    /** Integrate on a worker that may exit before the adapter is destroyed.
+     * Release IDA's borrowed vectors on the same worker, including on failure.
+     * Field handles and the caller-owned state remain available. A subsequent
+     * solve constructs a fresh integrator without retaining the BDF history.
+     */
+    unsigned int
+    solve_and_release(GlobalVectorType &state, GlobalVectorType &state_dot)
+    {
+      const dealii::ScopeExit release([this]() {
+        ida_.reset();
+        current_state_ = nullptr;
+        connected_     = false;
+      });
+      const auto              count = solve(state, state_dot);
+      accumulated_statistics_       = statistics();
+      return count;
+    }
+
     /** Force IDA to end an internal step at each output time.
      * Configure before initialization. The default uses IDA's dense output,
      * which can violate nonlinear algebraic constraints between internal steps.

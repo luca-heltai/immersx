@@ -1,0 +1,14 @@
+{
+  "plugin": {"MPI": {"enabled": true, "max_num_threads": 1}},
+  "workflow": {
+    "nodes": {
+      "0": {"type": "std::string", "qualified_id": "input_file", "value": "liver_3d.prm"},
+      "1": {"type": "ImmersX::Vascularization::LiverVascular", "qualified_id": "liver"},
+      "2": {"type": "ImmersX::Vascularization::LiverVascular::run", "qualified_id": "run"}
+    },
+    "edges": {
+      "0": {"source": 0, "source_output": 0, "target": 1, "target_input": 0},
+      "1": {"source": 1, "source_output": 0, "target": 2, "target_input": 0}
+    }
+  }
+}

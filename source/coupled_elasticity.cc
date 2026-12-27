@@ -1014,6 +1014,24 @@ namespace ImmersX
 
   template <int dim, int spacedim>
   void
+  CoupledElasticityProblem<dim, spacedim>::run()
+  {
+    run_timestep0();
+    run_timestep();
+    if (this->par.time_mode == TimeMode::Dynamic ||
+        this->par.time_mode == TimeMode::QuasiStatic)
+      {
+        const auto  &time = this->par.time_parameters;
+        unsigned int step = 1;
+        for (; time.initial_time + step * time.time_step <=
+               time.final_time + 1.e-12 * time.time_step;
+             ++step)
+          run_timestep(time.initial_time + step * time.time_step);
+      }
+  }
+
+  template <int dim, int spacedim>
+  void
   CoupledElasticityProblem<dim, spacedim>::run_timestep()
   {
     run_timestep(this->current_time);
